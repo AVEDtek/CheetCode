@@ -38,7 +38,7 @@ Frontend -> Backend:
         playerId
     Response: player-ready
         readyCount
-    Response: briefing-over # if all players are ready
+    Response: briefing-over 
 
     Request: send-message:
         roomId
@@ -58,11 +58,11 @@ Frontend -> Backend:
         roomId
         playerId
         code 
-    Response: test-results # if not all tests passed
+    Response: test-results 
         error
         outputList
         passedList
-    Response: coding-over # if all tests passed
+    Response: coding-over 
         commits
         votes
         chat
@@ -71,11 +71,11 @@ Frontend -> Backend:
         roomId
         playerId
         code
-    Response: next-turn # if rounds remain
+    Response: next-turn 
         currentPlayer
         code
         chat
-    Response: coding-over # if no rounds remain
+    Response: coding-over 
         commits
         votes
         chat
