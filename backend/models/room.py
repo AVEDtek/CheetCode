@@ -3,6 +3,10 @@ import json
 from backend.models.player import Player
 from backend.models.game import Game
 
+CODING_TIME = 300
+VOTING_TIME = 120
+TURN_DURATION = 30
+
 class Room:
     def __init__(self, id):
         self.id = id
@@ -17,7 +21,7 @@ class Room:
         self.players[:] = [player for player in self.players if player.id != player_id]
 
     def create_game(self):
-        self.game = Game(self.players, self)
+        self.game = Game(self.players, self, CODING_TIME, VOTING_TIME, TURN_DURATION)
         return self.game
 
     def get_players_ids(self):

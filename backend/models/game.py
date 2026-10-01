@@ -5,10 +5,12 @@ import asyncio
 from enum import Enum
 from typing import TypedDict
 
+from backend.managers.timeManager import TimeManager
 from backend.managers.testRunner import TestRunner
 
-class GameState(str, Enum):        
-    CODING = "coding"            
+class GameState(str, Enum):
+    BRIEFING = "briefing"
+    CODING = "coding"
     VOTING = "voting"            
     RESULTS = "results"
 
@@ -36,12 +38,14 @@ class Commit(TypedDict):
     code: str
 
 class Game:
-    def __init__(self, players, room):
+    def __init__(self, players, room, coding_time, voting_time, turn_duration=30):
         self.room = room
 
-        self.state = GameState.CODING
-        self.time_left = 0
-        self.timer_task = None
+        self.state = GameState.BRIEFING
+        self._transition_lock = asyncio.Lock()
+
+        self.time_manager = TimeManager(self, room, coding_time, voting_time, turn_duration)
+        self.start_timer()
 
         self.players = players
         random.shuffle(self.players)
@@ -54,7 +58,10 @@ class Game:
 
         self.problem, self.test_cycle = self.load_random_problem_and_test_cycle()
         self.test_runner = TestRunner(self.test_cycle)
-    
+
+    def start_timer(self):
+        self.time_manager.briefing_timer_task = asyncio.create_task(self.time_manager.start_briefing_timer())
+
     def assign_imposter(self):
         imposter = random.choice(self.players)
         imposter.set_imposter()
@@ -132,47 +139,46 @@ class Game:
                 player.add_vote()
                 break
 
-    async def stop_timer(self):
-        if self.timer_task and not self.timer_task.done():
-            self.timer_task.cancel()
-            try:
-                await self.timer_task
-            except asyncio.CancelledError:
-                pass
-        self.timer_task = None
-        self.time_left = 0
+    def set_ready(self, player_id):
+        for player in self.players:
+            if player.id == player_id:
+                player.set_ready()
+                break
 
-    async def start_timer(self, seconds):
-        self.time_left = seconds
-        try:
-            while self.time_left > 0:
-                await self.room.broadcast({
-                    "type": "time-left",
-                    "timeLeft": self.time_left
-                })
-                await asyncio.sleep(1)
-                self.time_left -= 1
-            
-            if self.state == GameState.CODING:
-                current_player = self.players[self.current_player_idx]
-                websocket = current_player.websocket
-                await websocket.send(json.dumps({
-                    "type": "turn-over"
-                }))
-            elif self.state == GameState.VOTING:
-                await self.set_results()
-        except asyncio.CancelledError:
-            pass
+    async def set_coding(self):
+        async with self._transition_lock:
+            if self.state != GameState.BRIEFING:
+                return
 
-    async def next_turn(self, player_id, code):
-        if len(self.players) == 0:
-            return
+            await self.time_manager.stop_briefing_timer()
+            self.state = GameState.CODING
+
+            if self.time_manager.coding_timer_task is None or self.time_manager.coding_timer_task.done():
+                self.time_manager.coding_timer_task = asyncio.create_task(self.time_manager.start_coding_timer())
+
+    async def turn_over(self):
+        current_player = self.players[self.current_player_idx]
+        websocket = current_player.websocket
+        await websocket.send(json.dumps({
+            "type": "turn-over"
+        }))
+
+    async def set_next_turn(self, player_id, code):
         self.add_commit(player_id, code)
-        self.current_player_idx = (self.current_player_idx + 1) % len(self.players)
-        self.addMessage("System", f"{self.players[self.current_player_idx].id}'s turn to code.", time.time())
-        await asyncio.create_task(self.stop_timer())
-        self.timer_task = asyncio.create_task(self.start_timer(30))
-        
+        if self.time_manager.num_rounds <= 0:
+            await self.set_voting()
+
+            response = {
+                "type": "coding-over",
+                "reason": "timeout",
+                "commits": self.get_commits(),
+                "votes": self.get_votes(),
+                "chat": self.get_chat()
+            }
+            await self.room.broadcast(response)
+        else:
+            self.current_player_idx = (self.current_player_idx + 1) % len(self.players)
+            self.addMessage("System", f"{self.players[self.current_player_idx].id}'s turn to code.", time.time())
     
     def get_voted(self):
         if len(self.players) == 0:
@@ -194,7 +200,7 @@ class Game:
         self.addMessage("System", f"{player_id} disconnected.", time.time())
 
         if len(self.players) == 0:
-            await self.stop_timer()
+            await self.time_manager.stop_all_timers()
             return
 
         if disconnected_index < self.current_player_idx:
@@ -203,30 +209,44 @@ class Game:
         if was_current_player:
             self.current_player_idx = self.current_player_idx % len(self.players)
 
+        if self.state == GameState.BRIEFING and self.get_number_of_ready() >= len(self.players) // 3:
+            await self.room.broadcast({
+                "type": "briefing-over"
+            })
+            await self.set_coding()
+
         if self.state == GameState.CODING and was_current_player:
             self.addMessage("System", f"{self.players[self.current_player_idx].id}'s turn to code.", time.time())
-            await self.stop_timer()
-            self.timer_task = asyncio.create_task(self.start_timer(30))
 
         if self.state == GameState.VOTING and self.get_number_of_votes() >= len(self.players):
+            response = {
+                "type": "voting-over",
+                "voted": self.get_voted(),
+                "votedCorrectly": self.get_imposter_id() in self.get_voted()
+            }
+            await self.room.broadcast(response)
+
             await self.set_results()
 
-    async def set_voting(self, player_id, code):
-        self.state = GameState.VOTING
-        self.add_commit(player_id, code)
-        self.addMessage("System", "Voting has begun. Vote for the imposter!", time.time())
-        await asyncio.create_task(self.stop_timer())
-        self.timer_task = asyncio.create_task(self.start_timer(120))
+    async def set_voting(self):
+        async with self._transition_lock:
+            if self.state != GameState.CODING:
+                return
+
+            await self.time_manager.stop_coding_timer()
+            self.state = GameState.VOTING
+            self.addMessage("System", "Voting has begun. Vote for the imposter!", time.time())
+
+            if self.time_manager.voting_timer_task is None or self.time_manager.voting_timer_task.done():
+                self.time_manager.voting_timer_task = asyncio.create_task(self.time_manager.start_voting_timer())
 
     async def set_results(self):
-        self.state = GameState.RESULTS
-        await self.stop_timer()
-        response = {
-            "type": "vote-over",
-            "voted": self.get_voted(),
-            "votedCorrectly": self.get_imposter_id() in self.get_voted(),
-        }
-        await self.room.broadcast(response)
+        async with self._transition_lock:
+            if self.state == GameState.RESULTS:
+                return
+
+            await self.time_manager.stop_voting_timer()
+            self.state = GameState.RESULTS
 
     def get_player_ids(self):
         return [player.id for player in self.players]
@@ -254,3 +274,9 @@ class Game:
 
     def get_number_of_votes(self):
         return sum(player.votes for player in self.players)
+
+    def get_number_of_ready(self):
+        return sum(1 for player in self.players if player.ready)
+
+    def get_time_manager(self):
+        return self.time_manager

@@ -3,6 +3,7 @@ import websockets
 import json
 import os
 from backend.managers.roomManager import RoomManager
+from backend.models.game import GameState
 
 room_manager = RoomManager()
 
@@ -177,7 +178,50 @@ async def handler(websocket):
 
                 await room.broadcast(response)
 
-                game.timer_task = asyncio.create_task(game.start_timer(30))
+            elif msg_type == "set-ready":
+                try:
+                    room_id = data["roomId"]
+                except KeyError:
+                    await websocket.send("Missing room ID")
+                    continue
+                try:
+                    player_id = data["playerId"]
+                except KeyError:
+                    await websocket.send("Missing player ID")
+                    continue
+
+                if not room_manager.room_exists(room_id):
+                    await websocket.send("No room found: " + room_id)
+                    continue
+
+                room = room_manager.get_room(room_id)
+                if not room.game_started():
+                    await websocket.send("No game running in room")
+                    continue
+
+                game = room.get_game()
+
+                if game.state != GameState.BRIEFING:
+                    await websocket.send("Not in briefing phase")
+                    continue
+
+                if not room.player_exists(player_id):
+                    await websocket.send("Player not found in room: " + player_id)
+                    continue
+
+                game.set_ready(player_id)
+
+                response = {
+                    "type": "player-ready",
+                    "readyCount": game.get_number_of_ready()
+                }
+                await room.broadcast(response)
+
+                if game.get_number_of_ready() == room.get_number_of_players():
+                    await room.broadcast({
+                        "type": "briefing-over"
+                    })
+                    await game.set_coding()
 
             elif msg_type == "next-turn":
                 try:
@@ -207,19 +251,21 @@ async def handler(websocket):
 
                 game = room.get_game()
 
-                if game.state != "coding":
+                if game.state != GameState.CODING:
                     await websocket.send("Coding not in progress")
                     continue
 
-                await game.next_turn(player_id, code)
+                await game.set_next_turn(player_id, code)
+                time_manager = game.get_time_manager()
 
-                response = {
-                    "type": "next-turn",
-                    "currentPlayer": game.players[game.current_player_idx].id,
-                    "code": code,
-                    "chat": game.get_chat()
-                }
-                await room.broadcast(response)
+                if time_manager.num_rounds > 0:
+                    response = {
+                        "type": "next-turn",
+                        "currentPlayer": game.players[game.current_player_idx].id,
+                        "code": code,
+                        "chat": game.get_chat()
+                    }
+                    await room.broadcast(response)
 
             elif msg_type == "send-message":
                 try:
@@ -289,7 +335,7 @@ async def handler(websocket):
 
                 game = room.get_game()
 
-                if game.state != "coding":
+                if game.state != GameState.CODING:
                     await websocket.send("Coding not in progress")
                     continue
 
@@ -319,10 +365,12 @@ async def handler(websocket):
 
                     await websocket.send(json.dumps(response))
                 else:
-                    await game.set_voting(player_id, code)
+                    game.add_commit(player_id, code)
+                    await game.set_voting()
                     
                     response = {
-                        "type": "start-vote",
+                        "type": "coding-over",
+                        "reason": "solved",
                         "commits": game.get_commits(),
                         "votes": game.get_votes(),
                         "chat": game.get_chat()
@@ -353,7 +401,7 @@ async def handler(websocket):
 
                 game = room.get_game()
 
-                if game.state != "voting":
+                if game.state != GameState.VOTING:
                     await websocket.send("Voting not in progress")
                     continue
 
@@ -368,6 +416,13 @@ async def handler(websocket):
 
                 if game.get_number_of_votes() == room.get_number_of_players():
                     await game.set_results()
+
+                    response = {
+                        "type": "voting-over",
+                        "voted": game.get_voted(),
+                        "votedCorrectly": game.get_imposter_id() in game.get_voted()
+                    }
+                    await room.broadcast(response)
             
             else:
                 await websocket.send(f"Unknown message type: {msg_type}")

@@ -33,6 +33,13 @@ Frontend -> Backend:
         problem
         testCycle
 
+    Request: set-ready
+        roomId
+        playerId
+    Response: player-ready
+        readyCount
+    Response: briefing-over # if all players are ready
+
     Request: send-message:
         roomId
         playerId
@@ -49,7 +56,8 @@ Frontend -> Backend:
         error
         outputList
         passedList
-    Response: start-vote # if all tests passed
+    Response: coding-over # if all tests passed
+        reason # "solved"
         commits
         votes
         chat
@@ -58,9 +66,14 @@ Frontend -> Backend:
         roomId
         playerId
         code
-    Response: next-turn
+    Response: next-turn # if rounds remain
         currentPlayer
         code
+        chat
+    Response: coding-over # if no rounds remain
+        reason # "timeout"
+        commits
+        votes
         chat
 
     Request: cast-vote
@@ -79,11 +92,20 @@ Backend -> Frontend
         currentPlayer
         chat
 
-    Message: time-left
-        timeLeft
+    Message: briefing-time-left
+        briefingTimeLeft
+
+    Message: briefing-over
+
+    Message: coding-time-left
+        codingTimeLeft
+        turnTimeLeft
+
+    Message: voting-time-left
+        votingTimeLeft
 
     Message: turn-over
 
-    Message: vote-over
-        votedList
+    Message: voting-over
+        voted
         votedCorrectly

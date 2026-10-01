@@ -9,10 +9,14 @@ class Player:
         self.id = id
         self.role = Role.CREWMATE
         self.votes = 0
+        self.ready = False
         self.websocket = websocket
 
     def set_imposter(self):
         self.role = Role.IMPOSTER
+
+    def set_ready(self):
+        self.ready = True
 
     def add_vote(self):
         self.votes += 1

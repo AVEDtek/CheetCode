@@ -2,6 +2,7 @@ import {
     createContext,
     useContext,
     useEffect,
+    useRef,
     useState,
     type ReactNode
 } from "react";
@@ -9,6 +10,7 @@ import { useSocket } from "./SocketContext";
 import { useRoom } from "./RoomContext";
 
 export const GameState = {
+    Briefing: "briefing",
     Coding: "coding",
     Voting: "voting",
     Results: "results"
@@ -21,14 +23,22 @@ type GameProviderProps = {
 type GameContextValue = {
     gameState: string;
     setGameState: React.Dispatch<React.SetStateAction<string>>;
-    time: number;
-    setTime: React.Dispatch<React.SetStateAction<number>>;
+    briefingTime: number;
+    setBriefingTime: React.Dispatch<React.SetStateAction<number>>;
+    codingTime: number;
+    setCodingTime: React.Dispatch<React.SetStateAction<number>>;
+    turnTime: number;
+    setTurnTime: React.Dispatch<React.SetStateAction<number>>;
+    votingTime: number;
+    setVotingTime: React.Dispatch<React.SetStateAction<number>>;
     players: string[];
     setPlayers: React.Dispatch<React.SetStateAction<string[]>>;
     currentPlayer: string;
     setCurrentPlayer: React.Dispatch<React.SetStateAction<string>>;
     imposter: string;
     setImposter: React.Dispatch<React.SetStateAction<string>>;
+    readyCount: number;
+    setReadyCount: React.Dispatch<React.SetStateAction<number>>;
     chat: any[];
     setChat: React.Dispatch<React.SetStateAction<any[]>>;
     problem: any;
@@ -48,16 +58,24 @@ type GameContextValue = {
 };
 
 const GameContext = createContext<GameContextValue>({
-    gameState: GameState.Coding,
+    gameState: GameState.Briefing,
     setGameState: (_gameState: React.SetStateAction<string>) => { },
-    time: 0,
-    setTime: (_time: React.SetStateAction<number>) => { },
+    briefingTime: 0,
+    setBriefingTime: (_briefingTime: React.SetStateAction<number>) => { },
+    codingTime: 0,
+    setCodingTime: (_codingTime: React.SetStateAction<number>) => { },
+    turnTime: 0,
+    setTurnTime: (_turnTime: React.SetStateAction<number>) => { },
+    votingTime: 0,
+    setVotingTime: (_votingTime: React.SetStateAction<number>) => { },
     players: [],
     setPlayers: (_players: React.SetStateAction<string[]>) => { },
     currentPlayer: "",
     setCurrentPlayer: (_currentPlayer: React.SetStateAction<string>) => { },
     imposter: "",
     setImposter: (_imposter: React.SetStateAction<string>) => { },
+    readyCount: 0,
+    setReadyCount: (_skips: React.SetStateAction<number>) => { },
     chat: [],
     setChat: (_chat: React.SetStateAction<any[]>) => { },
     problem: null,
@@ -80,12 +98,17 @@ export default function GameProvider({ children }: GameProviderProps) {
     const { onMessage, send } = useSocket();
     const { roomId, username } = useRoom();
 
-    const [gameState, setGameState] = useState<string>(GameState.Coding);
-    const [time, setTime] = useState<number>(0);
+    const [gameState, setGameState] = useState<string>(GameState.Briefing);
+    const [briefingTime, setBriefingTime] = useState<number>(0);
+    const [codingTime, setCodingTime] = useState<number>(0);
+    const [turnTime, setTurnTime] = useState<number>(0);
+    const [votingTime, setVotingTime] = useState<number>(0);
 
     const [players, setPlayers] = useState<string[]>([]);
     const [currentPlayer, setCurrentPlayer] = useState<string>("");
     const [imposter, setImposter] = useState<string>("");
+
+    const [readyCount, setReadyCount] = useState<number>(0);
 
     const [chat, setChat] = useState<any[]>([]);
 
@@ -98,16 +121,35 @@ export default function GameProvider({ children }: GameProviderProps) {
     const [voted, setVoted] = useState<string[]>([]);
     const [votedCorrectly, setVotedCorrectly] = useState<boolean>(false);
 
+    const codeRef = useRef<string>(code);
+
     useEffect(() => {
-        const unsubTimeLeft = onMessage("time-left", (data) => {
-            setTime(data.timeLeft);
+        codeRef.current = code;
+    }, [code]);
+
+    useEffect(() => {
+        const unsubBriefingTimeLeft = onMessage("briefing-time-left", (data) => {
+            setBriefingTime(data.briefingTimeLeft);
+        });
+        const unsubCodingTimeLeft = onMessage("coding-time-left", (data) => {
+            setCodingTime(data.codingTimeLeft);
+            setTurnTime(data.turnTimeLeft);
+        });
+        const unsubVotingTimeLeft = onMessage("voting-time-left", (data) => {
+            setVotingTime(data.votingTimeLeft);
+        });
+        const unsubPlayerReady = onMessage("player-ready", (data) => {
+            setReadyCount(data.readyCount);
+        });
+        const unsubBriefingOver = onMessage("briefing-over", () => {
+            setGameState(GameState.Coding);
         });
         const unsubTurnOver = onMessage("turn-over", () => {
             const response = {
                 type: "next-turn",
                 roomId: roomId,
                 playerId: username,
-                code: code
+                code: codeRef.current
             }
             send(response);
         });
@@ -119,7 +161,7 @@ export default function GameProvider({ children }: GameProviderProps) {
         const unsubChatUpdate = onMessage("chat-update", (data) => {
             setChat(data.chat);
         });
-        const unsubStartVote = onMessage("start-vote", (data) => {
+        const unsubCodingOver = onMessage("coding-over", (data) => {
             setGameState(GameState.Voting);
             setCommits(data.commits);
             setChat(data.chat);
@@ -128,7 +170,7 @@ export default function GameProvider({ children }: GameProviderProps) {
             setVotes(data.voteList);
             setChat(data.chat);
         });
-        const unsubVoteOver = onMessage("vote-over", (data) => {
+        const unsubVotingOver = onMessage("voting-over", (data) => {
             setGameState(GameState.Results);
             setVoted(data.voted);
             setVotedCorrectly(data.votedCorrectly);
@@ -139,28 +181,40 @@ export default function GameProvider({ children }: GameProviderProps) {
             setChat(data.chat);
         });
         return () => {
-            unsubTimeLeft();
+            unsubBriefingTimeLeft();
+            unsubCodingTimeLeft();
+            unsubVotingTimeLeft();
+            unsubPlayerReady();
+            unsubBriefingOver();
             unsubTurnOver();
             unsubNextTurn();
             unsubChatUpdate();
-            unsubStartVote();
+            unsubCodingOver();
             unsubVoteCasted();
-            unsubVoteOver();
+            unsubVotingOver();
             unsubPlayersUpdate();
         };
-    }, [onMessage, send, roomId, username, code]);
+    }, [onMessage, send, roomId, username]);
 
     const value = {
         gameState,
         setGameState,
-        time,
-        setTime,
+        briefingTime,
+        setBriefingTime,
+        codingTime,
+        setCodingTime,
+        turnTime,
+        setTurnTime,
+        votingTime,
+        setVotingTime,
         players,
         setPlayers,
         currentPlayer,
         setCurrentPlayer,
         imposter,
         setImposter,
+        readyCount,
+        setReadyCount,
         chat,
         setChat,
         problem,

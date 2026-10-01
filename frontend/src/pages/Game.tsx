@@ -3,6 +3,7 @@ import { useGame } from "../contexts/GameContext.tsx";
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
+import BriefingPanel from "../components/BriefingPanel.tsx";
 import SideBar from "../components/SideBar.tsx";
 import VoteSideBar from "../components/VoteSideBar.tsx";
 import ProblemPanel from "../components/ProblemPanel.tsx";
@@ -48,30 +49,37 @@ export default function Game() {
 
     }, [navState]);
 
-    const phaseLabel = gameState === GameState.Coding
-        ? "Coding"
-        : gameState === GameState.Voting
-            ? "Voting"
-            : "Results";
+    const isBriefing = gameState === GameState.Briefing;
+
+    const phaseLabel = gameState === GameState.Briefing
+        ? "Briefing"
+        : gameState === GameState.Coding
+            ? "Coding"
+            : gameState === GameState.Voting
+                ? "Voting"
+                : "Results";
 
     return (
         <>
-            <div className="flex h-screen flex-col bg-brand-black">
+            {isBriefing && <BriefingPanel />}
+            <div className={`flex h-screen flex-col bg-brand-black transition-all duration-300 ${isBriefing ? "pointer-events-none select-none" : ""}`}>
                 <div className="px-5 pt-5 pb-3">
                     <div className="flex items-center justify-between">
                         <h1 className="text-2xl font-extrabold tracking-tight">
                             <span className="text-purple-500">Cheet</span>
                             <span className="text-white">Code</span>
                         </h1>
-                        <span className="rounded-full border border-gray-700 bg-brand-gray px-3 py-1 text-xs font-semibold uppercase tracking-widest text-gray-300">
+                        <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-widest ${isBriefing ? "border-purple-500/30 bg-purple-500/10 text-purple-200" : "border-gray-700 bg-brand-gray text-gray-300"}`}>
                             {phaseLabel}
                         </span>
                     </div>
                 </div>
 
                 <div className="min-h-0 flex-1 px-3 pb-3">
-                    <div className="flex min-h-0 h-full items-stretch gap-2 rounded-2xl border border-gray-800 bg-gradient-to-b from-brand-black via-brand-black to-[#13131b]/60 p-1.5">
-                        {gameState === GameState.Coding &&
+                    <div className={`flex min-h-0 h-full items-stretch gap-2 rounded-2xl border p-1.5 transition-all duration-300 ${isBriefing
+                        ? "border-purple-500/15 bg-gradient-to-b from-[#14141c] via-brand-black to-[#13131b]/80 blur-[1px] saturate-50"
+                        : "border-gray-800 bg-gradient-to-b from-brand-black via-brand-black to-[#13131b]/60"}`}>
+                        {(gameState === GameState.Coding || isBriefing) &&
                             (<div className="flex min-h-0 flex-1 items-stretch gap-2">
                                 <SideBar />
                                 <ProblemPanel />
