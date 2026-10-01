@@ -3,8 +3,10 @@ import { useRoom } from "../contexts/RoomContext.tsx";
 
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { Copy } from "lucide-react";
 
 import LobbyUserCard from "../components/LobbyUserCard.tsx";
+import Logo from "../components/Logo.tsx";
 
 type LobbyLocationState = {
   roomId: string;
@@ -93,10 +95,7 @@ export default function Lobby() {
       <div className="min-h-screen bg-brand-black">
         <div className="px-5 pt-5 pb-3">
           <div className="mx-auto flex w-full max-w-[1180px] items-center justify-between">
-            <h1 className="text-2xl font-extrabold tracking-tight">
-              <span className="text-purple-500">Cheet</span>
-              <span className="text-white">Code</span>
-            </h1>
+            <Logo />
             <span className="rounded-full border border-gray-700 bg-brand-gray px-3 py-1 text-xs font-semibold uppercase tracking-widest text-gray-300">
               Lobby
             </span>
@@ -140,17 +139,22 @@ export default function Lobby() {
                     <h1 className="text-gray-200 font-bold text-xl">Room Details</h1>
                   </div>
 
-                  <div className="flex flex-col gap-1 bg-gray-800 rounded-xl p-4">
+                  <div className="flex flex-col gap-1 rounded-xl border border-gray-700 bg-gray-800 p-4">
                     <span className="text-gray-500 text-xs uppercase tracking-widest font-semibold">Room Code</span>
-                    <button
-                      type="button"
-                      onClick={copyCode}
-                      className="text-purple-500 text-2xl font-mono font-bold tracking-widest hover:text-purple-400 transition-colors duration-200 text-left cursor-pointer"
-                      title="Click to copy"
-                    >
-                      {roomId}
-                    </button>
-                    <span className="text-gray-600 text-xs">click to copy</span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-purple-500 text-2xl font-mono font-bold tracking-widest">
+                        {roomId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={copyCode}
+                        className="cursor-pointer rounded-lg border border-gray-700 p-2 text-gray-400 transition-colors duration-200 hover:border-gray-500 hover:text-gray-200"
+                        title="Copy room code"
+                        aria-label="Copy room code"
+                      >
+                        <Copy size={18} />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-3">
