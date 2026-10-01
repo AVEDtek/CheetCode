@@ -39,7 +39,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
   useEffect(() => {
     console.log("Attempting to connect to server");
 
-    const wsUrl = import.meta.env.VITE_BACKEND_URL;
+    const wsUrl = import.meta.env.VITE_BACKEND_URL || "ws://localhost:8765";
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
