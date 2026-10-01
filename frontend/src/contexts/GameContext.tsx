@@ -144,6 +144,9 @@ export default function GameProvider({ children }: GameProviderProps) {
         const unsubBriefingOver = onMessage("briefing-over", () => {
             setGameState(GameState.Coding);
         });
+        const unsubNewCode = onMessage("new-code", (data) => {
+            setCode(data.code);
+        });
         const unsubTurnOver = onMessage("turn-over", () => {
             const response = {
                 type: "next-turn",
@@ -186,6 +189,7 @@ export default function GameProvider({ children }: GameProviderProps) {
             unsubVotingTimeLeft();
             unsubPlayerReady();
             unsubBriefingOver();
+            unsubNewCode();
             unsubTurnOver();
             unsubNextTurn();
             unsubChatUpdate();
