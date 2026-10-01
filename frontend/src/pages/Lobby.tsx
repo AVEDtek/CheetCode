@@ -184,7 +184,7 @@ export default function Lobby() {
                     <p className="text-gray-600 text-xs text-center">
                       {players[0] !== username
                         ? "Only the host can start"
-                        : "Need at least 2 players"}
+                        : "Need at least 3 players"}
                     </p>
                   )}
                 </div>
