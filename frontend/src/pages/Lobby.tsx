@@ -86,7 +86,7 @@ export default function Lobby() {
     navigate("/");
   }
 
-  const canStartGame = players.length >= 2 && players[0] === username;
+  const canStartGame = players.length >= 3 && players[0] === username;
 
   return (
     <>

@@ -15,6 +15,9 @@ class Player:
     def set_imposter(self):
         self.role = Role.IMPOSTER
 
+    def is_imposter(self):
+        return self.role == Role.IMPOSTER
+
     def set_ready(self):
         self.ready = True
 

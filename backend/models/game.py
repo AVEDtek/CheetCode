@@ -194,14 +194,26 @@ class Game:
         if disconnected_index == -1:
             return
 
+        was_imposter = self.players[disconnected_index].is_imposter()
         was_current_player = disconnected_index == self.current_player_idx
 
         self.players.pop(disconnected_index)
-        self.addMessage("System", f"{player_id} disconnected.", time.time())
 
-        if len(self.players) == 0:
+        if was_imposter:
+            await self.room.broadcast({
+                "type": "imposter-disconnected"
+            })
             await self.time_manager.stop_all_timers()
             return
+
+        if len(self.players) < 3:
+            await self.room.broadcast({
+                "type": "not-enough-players"
+            })
+            await self.time_manager.stop_all_timers()
+            return
+
+        self.addMessage("System", f"{player_id} disconnected.", time.time())
 
         if disconnected_index < self.current_player_idx:
             self.current_player_idx -= 1

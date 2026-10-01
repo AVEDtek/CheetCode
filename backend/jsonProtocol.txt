@@ -115,3 +115,7 @@ Backend -> Frontend
     Message: voting-over
         voted
         votedCorrectly
+
+    Message: imposter-disconnected
+
+    Message: not-enough-players
