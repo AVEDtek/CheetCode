@@ -1,8 +1,12 @@
 # Backend
 .env
+.env.*
+!.env.example
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
 
 # Logs
 logs
