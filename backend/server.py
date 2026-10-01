@@ -424,7 +424,6 @@ async def handler(websocket):
                     
                     response = {
                         "type": "coding-over",
-                        "reason": "solved",
                         "commits": game.get_commits(),
                         "votes": game.get_votes(),
                         "chat": game.get_chat()

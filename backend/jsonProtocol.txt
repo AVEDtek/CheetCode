@@ -63,7 +63,6 @@ Frontend -> Backend:
         outputList
         passedList
     Response: coding-over # if all tests passed
-        reason # "solved"
         commits
         votes
         chat
@@ -77,7 +76,6 @@ Frontend -> Backend:
         code
         chat
     Response: coding-over # if no rounds remain
-        reason # "timeout"
         commits
         votes
         chat
