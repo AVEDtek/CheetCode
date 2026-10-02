@@ -428,6 +428,8 @@ async def handle_run_test_cycle(websocket, data):
 
         response = {
             "type": "coding-over",
+            "reason": "solved",
+            "solvedBy": player_id,
             "commits": game.get_commits(),
             "votes": game.get_votes(),
             "chat": game.get_chat()

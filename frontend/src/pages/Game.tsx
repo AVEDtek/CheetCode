@@ -1,6 +1,6 @@
 import { useGame } from "../contexts/GameContext.tsx";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import BriefingPanel from "../components/BriefingPanel.tsx";
@@ -11,6 +11,7 @@ import ResultsPanel from "../components/ResultsPanel.tsx";
 import EditorPanel from "../components/EditorPanel.tsx";
 import CommitPanel from "../components/CommitPanel.tsx";
 import ErrorPanel from "../components/ErrorPanel.tsx";
+import CodingOverPanel from "../components/CodingOverPanel.tsx";
 import Logo from "../components/Logo.tsx";
 
 import { GameState } from "../contexts/GameContext.tsx";
@@ -29,6 +30,7 @@ export default function Game() {
     const {
         gameError,
         gameState,
+        codingOverReason,
         setPlayers,
         setCurrentPlayer,
         setImposter,
@@ -52,7 +54,10 @@ export default function Game() {
 
     }, [navState]);
 
+    const [isCodingOverDismissed, setIsCodingOverDismissed] = useState<boolean>(false);
+
     const isBriefing = gameState === GameState.Briefing;
+    const isCodingOverOpen = gameState === GameState.Voting && codingOverReason !== "" && !isCodingOverDismissed;
 
     const phaseLabel = gameState === GameState.Briefing
         ? "Briefing"
@@ -65,8 +70,9 @@ export default function Game() {
     return (
         <>
             {isBriefing && <BriefingPanel />}
+            {isCodingOverOpen && <CodingOverPanel onDismiss={() => setIsCodingOverDismissed(true)} />}
             {gameError && <ErrorPanel />}
-            <div className={`flex h-screen flex-col bg-brand-black transition-all duration-300 ${isBriefing || gameError ? "pointer-events-none select-none" : ""}`}>
+            <div className={`flex h-screen flex-col bg-brand-black transition-all duration-300 ${isBriefing || isCodingOverOpen || gameError ? "pointer-events-none select-none" : ""}`}>
                 <div className="px-5 pt-5 pb-3">
                     <div className="flex items-center justify-between">
                         <Logo />

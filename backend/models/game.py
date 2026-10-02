@@ -170,6 +170,7 @@ class Game:
 
             response = {
                 "type": "coding-over",
+                "reason": "timeout",
                 "commits": self.get_commits(),
                 "votes": self.get_votes(),
                 "chat": self.get_chat()

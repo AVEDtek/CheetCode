@@ -63,6 +63,8 @@ Frontend -> Backend:
         outputList
         passedList
     Response: coding-over 
+        reason # "solved"
+        solvedBy
         commits
         votes
         chat
@@ -76,6 +78,7 @@ Frontend -> Backend:
         code
         chat
     Response: coding-over 
+        reason # "timeout"
         commits
         votes
         chat

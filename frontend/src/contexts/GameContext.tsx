@@ -59,6 +59,10 @@ type GameContextValue = {
     setVoted: React.Dispatch<React.SetStateAction<string[]>>;
     votedCorrectly: boolean;
     setVotedCorrectly: React.Dispatch<React.SetStateAction<boolean>>;
+    codingOverReason: string;
+    setCodingOverReason: React.Dispatch<React.SetStateAction<string>>;
+    solvedBy: string;
+    setSolvedBy: React.Dispatch<React.SetStateAction<string>>;
 };
 
 const GameContext = createContext<GameContextValue>({
@@ -99,7 +103,11 @@ const GameContext = createContext<GameContextValue>({
     voted: [],
     setVoted: (_voted: React.SetStateAction<string[]>) => { },
     votedCorrectly: false,
-    setVotedCorrectly: (_votedCorrectly: React.SetStateAction<boolean>) => { }
+    setVotedCorrectly: (_votedCorrectly: React.SetStateAction<boolean>) => { },
+    codingOverReason: "",
+    setCodingOverReason: (_codingOverReason: React.SetStateAction<string>) => { },
+    solvedBy: "",
+    setSolvedBy: (_solvedBy: React.SetStateAction<string>) => { }
 });
 
 export default function GameProvider({ children }: GameProviderProps) {
@@ -131,6 +139,8 @@ export default function GameProvider({ children }: GameProviderProps) {
     const [votes, setVotes] = useState<any>(null);
     const [voted, setVoted] = useState<string[]>([]);
     const [votedCorrectly, setVotedCorrectly] = useState<boolean>(false);
+    const [codingOverReason, setCodingOverReason] = useState<string>("");
+    const [solvedBy, setSolvedBy] = useState<string>("");
 
     const codeRef = useRef<string>(code);
 
@@ -187,6 +197,8 @@ export default function GameProvider({ children }: GameProviderProps) {
             setGameState(GameState.Voting);
             setCommits(data.commits);
             setChat(data.chat);
+            setCodingOverReason(data.reason ?? "");
+            setSolvedBy(data.solvedBy ?? "");
         });
         const unsubVoteCasted = onMessage("vote-casted", (data) => {
             setVotes(data.voteList);
@@ -259,7 +271,11 @@ export default function GameProvider({ children }: GameProviderProps) {
         voted,
         setVoted,
         votedCorrectly,
-        setVotedCorrectly
+        setVotedCorrectly,
+        codingOverReason,
+        setCodingOverReason,
+        solvedBy,
+        setSolvedBy
     }
 
     return (
