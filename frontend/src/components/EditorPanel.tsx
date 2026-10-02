@@ -7,7 +7,7 @@ import { useState } from "react";
 import Editor from "@monaco-editor/react";
 import ConsolePanel from "./ConsolePanel.tsx";
 
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronUp, ChevronDown, Lock } from "lucide-react";
 
 export default function EditorPanel() {
     const { isConnected, send } = useSocket();
@@ -78,7 +78,8 @@ export default function EditorPanel() {
                             <div className="w-1 h-5 bg-purple-600 rounded-full" />
                             <h2 className="text-gray-100 text-sm font-bold uppercase tracking-widest">Editor</h2>
                         </div>
-                        <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${currentPlayer === username ? "bg-green-500/10 text-green-400" : "bg-gray-800 text-gray-400"}`}>
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-2.5 py-1 ${currentPlayer === username ? "bg-green-500/10 text-green-400" : "bg-gray-800 text-gray-400"}`}>
+                            {currentPlayer !== username && <Lock size={12} />}
                             {currentPlayer === username ? "Your Turn" : `${currentPlayer}'s Turn`}
                         </span>
                     </div>
@@ -118,12 +119,6 @@ export default function EditorPanel() {
                     </div>
                 ) : (
                     <div className="flex flex-1 flex-col bg-brand-gray min-h-0">
-                        <div className="flex items-center justify-between border-b border-gray-700 px-4 py-2 bg-brand-gray-light/30">
-                            <p className="text-xs uppercase tracking-widest font-semibold text-gray-500">Live View</p>
-                            <p className="text-sm font-semibold text-gray-300">
-                                {currentPlayer} is coding
-                            </p>
-                        </div>
                         <div className="flex-1 min-h-0">
                             <Editor
                                 height="100%"
