@@ -198,6 +198,9 @@ class Game:
 
         self.players.pop(disconnected_index)
 
+        if self.state == GameState.RESULTS:
+            return
+
         if was_imposter:
             await self.room.broadcast({
                 "type": "imposter-disconnected"

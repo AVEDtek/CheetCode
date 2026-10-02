@@ -30,7 +30,7 @@ async def handle_disconnect(room_id, player_id):
                     "playerList": room.get_players_ids()
                 }
                 await room.broadcast(response)
-                if room.game_started():
+                if room.game_started() and room.get_game().state != GameState.RESULTS:
                     game = room.get_game()
                     response = {
                         "type": "game-players-update",
