@@ -34,7 +34,8 @@ export default function VoteBar({ voting }: VoteBarProps) {
         const request = {
             type: "cast-vote",
             roomId: roomId,
-            playerId: selectedUser
+            playerId: username,
+            votedId: selectedUser
         };
         send(request);
         setVoted(true);

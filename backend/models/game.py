@@ -132,10 +132,10 @@ class Game:
         except json.JSONDecodeError:
             return [None] * len(self.test_cycle), [False] * len(self.test_cycle), False
 
-    def cast_vote(self, player_id):
-        self.addMessage("System", f"{self.players[self.current_player_idx].id} has cast their vote.", time.time())
+    def cast_vote(self, player_id, voted_id):
+        self.addMessage("System", f"{player_id} has cast their vote.", time.time())
         for player in self.players:
-            if player.id == player_id:
+            if player.id == voted_id:
                 player.add_vote()
                 break
 

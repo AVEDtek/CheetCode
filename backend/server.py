@@ -447,6 +447,11 @@ async def handle_cast_vote(websocket, data):
     except KeyError:
         await websocket.send("Missing player ID")
         return
+    try:
+        voted_id = data["votedId"]
+    except KeyError:
+        await websocket.send("Missing voted ID")
+        return
 
     if not room_manager.room_exists(room_id):
         await websocket.send("No room found: " + room_id)
@@ -463,7 +468,7 @@ async def handle_cast_vote(websocket, data):
         await websocket.send("Voting not in progress")
         return
 
-    game.cast_vote(player_id)
+    game.cast_vote(player_id, voted_id)
 
     response = {
         "type": "vote-casted",
