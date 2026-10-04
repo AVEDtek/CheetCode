@@ -20,6 +20,7 @@ export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelP
     const [isResizing, setIsResizing] = useState<boolean>(false);
     const [highlightedCard, setHighlightedCard] = useState<number>(0);
     const [error, setError] = useState<boolean>(false);
+    const [timeLimitExceeded, setTimeLimitExceeded] = useState<boolean>(false);
     const [outputs, setOutputs] = useState<any[]>([]);
     const [passed, setPassed] = useState<boolean[]>([]);
 
@@ -35,6 +36,7 @@ export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelP
     useEffect(() => {
         const unsubTestResults = onMessage("test-results", (data) => {
             setError(data.error);
+            setTimeLimitExceeded(data.timeLimitExceeded);
             setOutputs(data.outputList);
             setPassed(data.passedList);
         });
@@ -97,7 +99,7 @@ export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelP
                             <h3 className="text-sm font-bold uppercase tracking-widest text-gray-100">Test Console</h3>
                         </div>
                         <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${error ? "bg-red-500/10 text-red-400" : passed.length > 0 ? "bg-green-500/10 text-green-400" : "bg-gray-800 text-gray-400"}`}>
-                            {error ? "Runtime Error" : passed.length > 0 ? `${passed.filter(Boolean).length}/${passed.length} Passed` : "Not Run"}
+                            {error ? (timeLimitExceeded ? "Time Limit Exceeded" : "Runtime Error") : passed.length > 0 ? `${passed.filter(Boolean).length}/${passed.length} Passed` : "Not Run"}
                         </span>
                     </div>
 

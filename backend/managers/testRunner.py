@@ -66,12 +66,15 @@ class TestRunner:
             with open(runner_path, "w") as f:
                 f.write(runner_code)
 
-            result = subprocess.run(
-                [sys.executable, "testRunner.py"],
-                cwd=tmpdir,
-                capture_output=True,
-                text=True,
-                timeout=5
-            )
+            try:
+                result = subprocess.run(
+                    [sys.executable, "testRunner.py"],
+                    cwd=tmpdir,
+                    capture_output=True,
+                    text=True,
+                    timeout=5
+                )
+            except subprocess.TimeoutExpired:
+                return None
 
             return result

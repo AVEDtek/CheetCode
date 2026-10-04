@@ -397,13 +397,27 @@ async def handle_run_test_cycle(websocket, data):
         await websocket.send("Coding not in progress")
         return
 
-    results = game.run_tests(code)
+    results = await asyncio.to_thread(game.run_tests, code)
+
+    if results is None:
+        outputs, passed = ["Time Limit Exceeded"] * len(game.get_test_cycle()), [False] * len(game.get_test_cycle())
+        response = {
+            "type": "test-results",
+            "error": True,
+            "timeLimitExceeded": True,
+            "outputList": outputs,
+            "passedList": passed
+        }
+
+        await websocket.send(json.dumps(response))
+        return
 
     if results.returncode != 0:
         outputs, passed = [results.stderr] * len(game.get_test_cycle()), [False] * len(game.get_test_cycle())
         response = {
             "type": "test-results",
             "error": True,
+            "timeLimitExceeded": False,
             "outputList": outputs,
             "passedList": passed
         }
@@ -417,6 +431,7 @@ async def handle_run_test_cycle(websocket, data):
         response = {
             "type": "test-results",
             "error": False,
+            "timeLimitExceeded": False,
             "outputList": outputs,
             "passedList": passed
         }

@@ -3,7 +3,7 @@ import json
 from backend.models.player import Player
 from backend.models.game import Game
 
-BRIEFING_TIME = 300
+BRIEFING_TIME = 30
 CODING_TIME = 300
 VOTING_TIME = 120
 TURN_DURATION = 30

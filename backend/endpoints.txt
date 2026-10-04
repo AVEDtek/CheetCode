@@ -60,6 +60,7 @@ Frontend -> Backend:
         code 
     Response: test-results 
         error
+        timeLimitExceeded
         outputList
         passedList
     Response: coding-over 
