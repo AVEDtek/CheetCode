@@ -1,12 +1,10 @@
 import asyncio
-
-
 class TimeManager:
-    def __init__(self, game, room, coding_time, voting_time, turn_duration=30):
+    def __init__(self, game, room, briefing_time, coding_time, voting_time, turn_duration=30):
         self.game = game
         self.room = room
 
-        self.BRIEFING_DURATION = 30
+        self.BRIEFING_DURATION = briefing_time
         self.CODING_DURATION = coding_time
         self.TURN_DURATION = turn_duration
         self.VOTING_DURATION = voting_time

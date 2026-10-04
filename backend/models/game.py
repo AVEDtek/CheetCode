@@ -38,13 +38,13 @@ class Commit(TypedDict):
     code: str
 
 class Game:
-    def __init__(self, players, room, coding_time, voting_time, turn_duration=30):
+    def __init__(self, players, room, briefing_time, coding_time, voting_time, turn_duration=30):
         self.room = room
 
         self.state = GameState.BRIEFING
         self._transition_lock = asyncio.Lock()
 
-        self.time_manager = TimeManager(self, room, coding_time, voting_time, turn_duration)
+        self.time_manager = TimeManager(self, room, briefing_time, coding_time, voting_time, turn_duration)
         self.start_timer()
 
         self.players = players
