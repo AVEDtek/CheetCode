@@ -1,49 +1,136 @@
 # CheetCode
 
-Deployed live at [cheetcode.com](https://playcheetcode.vercel.app/)
+**A social deduction game for coders. One imposter. One problem. Can you blend in?**
 
-## Inspiration
+CheetCode combines social deduction with LeetCode-style problem solving. Players take turns editing one shared solution in a live code editor. One player, the **imposter**, never sees the problem. They have to work out what everyone is building from the code and the chat, and add code that is convincing enough not to get caught. When coding ends, everyone votes on who they think the imposter is.
 
-Many of us have played a pretty recently trending game called Imposter and we have pretty good time playing. We wanted to bring that same energy into the world of coding. CheetCode was born from combining the thrill of Imposter with real technical skill-building — a game where reading code carefully and writing clean, readable solutions actually matters. We built it to make the grind of improving as a developer feel less like work and more like hanging out with friends.
+---
 
-## What it does
+## Table of Contents
 
-CheetCode is a multiplayer coding game for 5 players. Four players are given a coding prompt and must write a solution that passes hidden test cases. The fifth player — the imposter — receives no prompt at all. Their job is to study the others' code, reverse-engineer the problem, and write something convincing enough to avoid getting voted out. After the coding phase, all submissions are revealed and players vote on who they think the imposter is. The imposter wins by surviving the vote. Everyone else wins by catching them.
+- [How to Play](#how-to-play)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
 
-## How we built it
+---
 
-We used React for the frontend, paired with the Monaco Editor to give players a real in-browser coding experience. The backend is built in Python, with a custom server using Python's native socket library handling all real-time communication between players — room creation, game state syncing, code submissions, and voting. A code runner executes submitted solutions against a set of test cases stored in JSON files, alongside a matching database of questions. All of it is tied together through a clean client-server protocol we designed ourselves.
+## How to Play
 
-## Challenges we ran into
+1. **Create or join a room.** One player creates a room and gets a 6-character room code. Others join with that code and a username. A room holds **3–5 players**.
+2. **Start the game.** The room creator (host) starts the game once at least 3 players have joined. One player is secretly chosen as the imposter, and a random problem is picked.
+3. **Briefing (30s).** Crewmates read the problem. The imposter sees only that they are the imposter. The phase ends early when every player clicks Ready.
+4. **Coding (5 min).** Players take **30-second turns** editing one shared Python solution. Only the current player can type; everyone else watches in real time. Players can:
+   - **Run tests** against the problem's test cases and view the results in the console.
+   - **Chat** in the chatroom to share clues or throw suspicion. Keep the clues subtle so the imposter can't use them.
 
-The biggest challenge was learning and implementing WebSockets from scratch. Building our own Python server and establishing a stable, real-time connection between multiple clients before anything else could work was a significant hurdle. Designing a reliable protocol for game state — handling edge cases like players disconnecting, vote synchronization, and code submission timing — required a lot of iteration and debugging we hadn't anticipated going in.
+   At the end of each turn, the code is saved as a **commit** and the editor passes to the next player.
+5. **Coding ends** in one of two ways:
+   - A player's test run passes **every** test case (*solved*).
+   - The coding timer runs out (*timeout*).
+6. **Voting (2 min).** Everyone reviews the commit history, sees who wrote which code, and votes for the player they think is the imposter. Voting ends early once all votes are in.
+7. **Results.**
+   - **Crewmates win** if the imposter received the most votes.
+   - **The imposter wins** by surviving the vote.
 
-## Accomplishments that we're proud of
+---
 
-- Built a stable, real-time multiplayer connection supporting multiple simultaneous clients
-- Designed and implemented a clean server-client protocol from the ground up
-- Integrated the Monaco Editor into a seamless in-game coding experience
-- Shipped a polished, fully functional web app end-to-end within the hackathon timeframe
+## Features
 
-## What we learned
+- Real-time multiplayer over WebSockets
+- Shared, turn-based [Monaco](https://microsoft.github.io/monaco-editor/) editor (the editor behind VS Code)
+- Server-side test runner that checks Python solutions against hidden test cases
+- In-game chatroom with system announcements (turn changes, votes, disconnects)
+- Commit history so players can review who wrote what during voting
+- Server-driven timers for each phase
+- Problems at Easy, Medium and Hard difficulty
 
-- How Python's native socket library works and how to build a real-time server from scratch
-- How to integrate and configure the Monaco Editor in a React app
-- How to design and maintain a structured client-server protocol for a stateful multiplayer game
-- The importance of establishing core infrastructure early before building features on top
+---
 
-## What's next for CheetCode
+## Tech Stack
 
-- **Multi-language support** — play in Python, JavaScript, Java, and more
-- **Expanded question bank** with a wider variety of problems
-- **Difficulty tiers** — Easy, Medium, and Hard rounds
-- **Feedback system** — post-game breakdowns showing optimal solutions
-- **Multiple concurrent rooms** — let anyone host a game at any time
-- **UI upgrades** — animations, themes, and a more polished overall experience
+| Layer    | Technology |
+| -------- | ---------- |
+| Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, React Router 7, Monaco Editor (`@monaco-editor/react`), lucide-react |
+| Backend  | Python 3, `asyncio`, [`websockets`](https://websockets.readthedocs.io/) |
+| Runner   | Python `subprocess` with a per-run time limit |
+| Data     | JSON problem bank (`backend/data/problems.json`); all game state is held in memory |
 
-## Built With
+---
 
-- React
-- Monaco Editor
-- Python
-- WebSockets (native socket library)
+## Project Structure
+
+```
+cheetcode/
+├── backend/
+│   ├── server.py              # WebSocket server entry point & message handlers
+│   ├── endpoints.txt          # Plain-text protocol reference
+│   ├── requirements.txt
+│   ├── data/
+│   │   └── problems.json      # Problem bank + test cases
+│   ├── managers/
+│   │   ├── roomManager.py     # Creates/looks up/removes rooms, generates room codes
+│   │   ├── timeManager.py     # Briefing / coding / turn / voting countdowns
+│   │   └── testRunner.py      # Runs submitted code against test cases in a subprocess
+│   └── models/
+│       ├── room.py            # Room: players, broadcast, game creation, phase durations
+│       ├── game.py            # Game state machine, turns, commits, chat, votes
+│       └── player.py          # Player: id, role, votes, ready flag, socket
+└── frontend/
+    ├── index.html
+    ├── vite.config.ts
+    ├── package.json
+    └── src/
+        ├── App.tsx            # Routes + context providers
+        ├── main.tsx
+        ├── contexts/
+        │   ├── SocketContext.tsx  # WebSocket connection, send(), onMessage() pub/sub
+        │   ├── RoomContext.tsx    # Room code, username, lobby player list
+        │   └── GameContext.tsx    # All in-game state, driven by server messages
+        ├── pages/
+        │   ├── Welcome.tsx    # Landing page: create / join / how to play
+        │   ├── Lobby.tsx      # Waiting room
+        │   └── Game.tsx       # Renders the panel for the current phase
+        └── components/        # Panels (Briefing, Problem, Editor, Console, Commit,
+                               # CodingOver, Results, Error), sidebars, cards, forms
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Python** 3.9+
+- **Node.js** 20.19+ or 22.12+ (required by Vite 7) and npm
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/AVEDtek/CheetCode.git
+cd CheetCode
+```
+
+### 2. Run the backend
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt
+
+python -m backend.server
+# Running on ws://0.0.0.0:8765
+```
+
+### 3. Run the frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the URL Vite prints (http://localhost:5173). To try a game by yourself, open 3 or more browser tabs and join the same room with different usernames.
