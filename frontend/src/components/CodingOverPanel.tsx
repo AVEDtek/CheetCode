@@ -1,5 +1,5 @@
-import { useRoom } from "../contexts/RoomContext.tsx";
-import { useGame } from "../contexts/GameContext.tsx";
+import { formatClock } from "../lib/format.ts";
+import { useGame, useSession } from "../session/sessionContext.ts";
 
 import { CheckCircle, Clock } from "lucide-react";
 
@@ -8,14 +8,15 @@ type CodingOverPanelProps = {
 };
 
 export default function CodingOverPanel({ onDismiss }: CodingOverPanelProps) {
-    const { username } = useRoom();
-    const { codingOverReason, solvedBy, votingTime } = useGame();
+    const { username } = useSession().state;
+    const { codingOver, votingTime } = useGame();
 
-    if (codingOverReason !== "solved" && codingOverReason !== "timeout") {
+    if (!codingOver) {
         return null;
     }
 
-    const isSolved = codingOverReason === "solved";
+    const isSolved = codingOver.reason === "solved";
+    const { solvedBy } = codingOver;
 
     return (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
@@ -28,7 +29,7 @@ export default function CodingOverPanel({ onDismiss }: CodingOverPanelProps) {
                             <h2 className="text-sm font-bold uppercase tracking-widest text-gray-100">Coding Over</h2>
                         </div>
                         <div className="rounded-full border border-gray-700 bg-brand-gray-light/40 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-gray-400">
-                            {Math.floor(votingTime / 60)}:{String(votingTime % 60).padStart(2, "0")}
+                            {formatClock(votingTime)}
                         </div>
                     </div>
                 </div>

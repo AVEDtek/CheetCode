@@ -1,9 +1,7 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
-import { useGame } from "../contexts/GameContext.tsx";
-import { useRoom } from "../contexts/RoomContext.tsx";
-
 import { useState } from "react";
 
+import { formatClock } from "../lib/format.ts";
+import { useGame, useSession } from "../session/sessionContext.ts";
 import VoteUserCard from "./VoteUserCard.tsx";
 
 type VoteBarProps = {
@@ -11,10 +9,10 @@ type VoteBarProps = {
 };
 
 export default function VoteBar({ voting }: VoteBarProps) {
-    const { send, isConnected } = useSocket();
-    const { roomId, username } = useRoom();
+    const { state: { username }, actions } = useSession();
     const {
         votingTime,
+        votingSeconds,
         players,
         votes
     } = useGame();
@@ -27,18 +25,7 @@ export default function VoteBar({ voting }: VoteBarProps) {
     };
 
     const castVote = () => {
-        if (!isConnected) {
-            console.error("Socket not connected");
-            return;
-        }
-        const request = {
-            type: "cast-vote",
-            roomId: roomId,
-            playerId: username,
-            votedId: selectedUser
-        };
-        send(request);
-        setVoted(true);
+        if (actions.castVote(selectedUser)) setVoted(true);
     };
 
     const canVote = !voted && selectedUser !== "";
@@ -61,12 +48,12 @@ export default function VoteBar({ voting }: VoteBarProps) {
                     {voting ? (
                         <>
                             <strong className="font-bold text-3xl text-white leading-tight tabular-nums">
-                                {Math.floor(votingTime / 60)}:{String(votingTime % 60).padStart(2, "0")}
+                                {formatClock(votingTime)}
                             </strong>
                             <div className="mt-3 h-1.5 w-full rounded-full bg-gray-700 overflow-hidden">
                                 <div
                                     className="h-full bg-purple-600 transition-all duration-1000"
-                                    style={{ width: `${(votingTime / 120) * 100}%` }}
+                                    style={{ width: `${(votingTime / votingSeconds) * 100}%` }}
                                 />
                             </div>
                         </>
@@ -85,7 +72,7 @@ export default function VoteBar({ voting }: VoteBarProps) {
                         <VoteUserCard
                             key={index}
                             username={player}
-                            votes={votes?.[player] ?? 0}
+                            votes={votes[player] ?? 0}
                             selected={player === selectedUser}
                             disabled={!voting || voted || player === username}
                             handleCardClick={handleCardClick}

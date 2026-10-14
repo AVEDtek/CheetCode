@@ -1,94 +1,24 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
-import { useRoom } from "../contexts/RoomContext.tsx";
-
-import { useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
 import { Copy } from "lucide-react";
 
 import LobbyUserCard from "../components/LobbyUserCard.tsx";
 import Logo from "../components/Logo.tsx";
+import { useSession } from "../session/sessionContext.ts";
 
-type LobbyLocationState = {
-  roomId: string;
-  username: string;
-  players: string[];
-};
-
+// Starting the game or leaving changes the session, and SessionRoute moves the
+// player to the game or back to the main menu.
 export default function Lobby() {
-  const {
-    send,
-    onMessage,
-    isConnected
-  } = useSocket();
-  const {
-    roomId,
-    setRoomId,
-    username,
-    setUsername,
-    players,
-    setPlayers
-  } = useRoom();
-
-  const navigate = useNavigate();
-  const location = useLocation();
-  const navState = location.state as LobbyLocationState;
-
-  useEffect(() => {
-    const unsubGameStart = onMessage("game-started", (data) => {
-      navigate("/Game", {
-        state: {
-          players: data.playerList,
-          currentPlayer: data.playerList[0],
-          imposter: data.imposterId,
-          chat: data.chat,
-          problem: data.problem,
-          testCycle: data.testCycle,
-          code: data.problem["code"]
-        },
-      });
-    });
-
-    return () => unsubGameStart();
-  }, [onMessage]);
-
-  useEffect(() => {
-    setRoomId(navState.roomId);
-    setUsername(navState.username);
-    setPlayers(navState.players);
-
-  }, [navState]);
+  const { state, actions } = useSession();
+  const { roomId, username, players, minPlayers, maxPlayers } = state;
 
   async function copyCode() {
     await navigator.clipboard.writeText(roomId);
   }
 
-  async function onStartGameClick() {
-    if (!isConnected) {
-      console.error("Socket not connected");
-      return;
-    }
-    const request = {
-      type: "start-game",
-      roomId: roomId,
-    };
-    send(request);
-  }
+  const onStartGameClick = actions.startGame;
+  const onLeaveRoomClick = actions.leaveRoom;
 
-  async function onLeaveRoomClick() {
-    if (!isConnected) {
-      console.error("Socket not connected");
-      return;
-    }
-    const request = {
-      type: "leave-room",
-      roomId: roomId,
-      playerId: username
-    };
-    send(request);
-    navigate("/");
-  }
-
-  const canStartGame = players.length >= 3 && players[0] === username;
+  const isHost = players[0] === username;
+  const canStartGame = players.length >= minPlayers && isHost;
 
   return (
     <>
@@ -112,7 +42,7 @@ export default function Lobby() {
                     <h1 className="text-gray-200 font-bold text-xl">Players</h1>
                   </div>
                   <span className="text-xs font-semibold rounded-full px-2.5 py-1 bg-gray-800 text-gray-400">
-                    {players.length} / 5
+                    {players.length} / {maxPlayers}
                   </span>
                 </div>
 
@@ -120,7 +50,7 @@ export default function Lobby() {
                   {players.map((player, index) => (
                     <LobbyUserCard key={index} username={player} highlight={player === username} />
                   ))}
-                  {Array.from({ length: 5 - players.length }).map((_, i) => (
+                  {Array.from({ length: Math.max(0, maxPlayers - players.length) }).map((_, i) => (
                     <div
                       key={`empty-${i}`}
                       className="flex items-center gap-3 p-3 rounded-xl border border-dashed border-gray-700 text-gray-700 text-sm"
@@ -167,10 +97,10 @@ export default function Lobby() {
                       <span className="text-gray-500 text-xs uppercase tracking-widest font-semibold">Players</span>
                       <div className="flex items-end gap-1">
                         <span className="text-gray-200 font-bold text-2xl leading-none">{players.length}</span>
-                        <span className="text-gray-500 text-sm mb-0.5">/ 5</span>
+                        <span className="text-gray-500 text-sm mb-0.5">/ {maxPlayers}</span>
                       </div>
                       <div className="flex gap-1 mt-1">
-                        {Array.from({ length: 5 }).map((_, i) => (
+                        {Array.from({ length: maxPlayers }).map((_, i) => (
                           <div
                             key={i}
                             className={`h-1.5 flex-1 rounded-full ${i < players.length ? "bg-purple-600" : "bg-gray-700"} transition-colors duration-300`}
@@ -182,9 +112,9 @@ export default function Lobby() {
 
                   {!canStartGame && (
                     <p className="text-gray-600 text-xs text-center">
-                      {players[0] !== username
+                      {!isHost
                         ? "Only the host can start"
-                        : "Need at least 3 players"}
+                        : `Need at least ${minPlayers} players`}
                     </p>
                   )}
                 </div>

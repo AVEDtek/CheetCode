@@ -1,33 +1,16 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
-import { useRoom } from "../contexts/RoomContext.tsx";
-import { useGame } from "../contexts/GameContext.tsx";
-
-import { useNavigate } from "react-router-dom";
+import { joinNames } from "../lib/format.ts";
+import { useGame, useSession } from "../session/sessionContext.ts";
 
 export default function ResultsPanel() {
-    const { send, isConnected } = useSocket();
-    const { roomId, username } = useRoom();
+    const { state: { username }, actions } = useSession();
     const {
         imposter,
         voted,
         votedCorrectly
     } = useGame();
 
-    const navigate = useNavigate();
-
-    const onMainMenuClick = () => {
-        if (!isConnected) {
-            console.error("Socket not connected");
-            return;
-        }
-        const request = {
-            type: "leave-room",
-            roomId: roomId,
-            playerId: username
-        };
-        send(request);
-        navigate("/");
-    }
+    // Leaving resets the session, which sends the player back to the main menu.
+    const onMainMenuClick = actions.leaveRoom;
 
     const isImposter = imposter === username;
     const won = (votedCorrectly && !isImposter) || (!votedCorrectly && isImposter);
@@ -42,9 +25,7 @@ export default function ResultsPanel() {
 
     const votedOutText = voted.length === 0
         ? "No one was voted out"
-        : voted.length === 1
-            ? `${voted[0]} was voted out`
-            : `${voted.slice(0, -1).join(", ")} and ${voted[voted.length - 1]} were voted out`;
+        : `${joinNames(voted)} ${voted.length === 1 ? "was" : "were"} voted out`;
 
     return (
         <>

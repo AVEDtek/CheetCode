@@ -53,8 +53,8 @@ CheetCode combines social deduction with LeetCode-style problem solving. Players
 | Layer    | Technology |
 | -------- | ---------- |
 | Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, React Router 7, Monaco Editor (`@monaco-editor/react`), lucide-react |
-| Backend  | Python 3, `asyncio`, [`websockets`](https://websockets.readthedocs.io/) |
-| Runner   | Python `subprocess` with a per-run time limit |
+| Backend  | Python 3.9+, `asyncio`, [`websockets`](https://websockets.readthedocs.io/), [Pydantic](https://docs.pydantic.dev/) for the message protocol |
+| Runner   | Python `subprocess` with a time limit and OS resource limits |
 | Data     | JSON problem bank (`backend/data/problems.json`); all game state is held in memory |
 
 ---
@@ -64,36 +64,42 @@ CheetCode combines social deduction with LeetCode-style problem solving. Players
 ```
 cheetcode/
 ├── backend/
-│   ├── server.py              # WebSocket server entry point & message handlers
-│   ├── endpoints.txt          # Plain-text protocol reference
-│   ├── requirements.txt
+│   ├── endpoints.txt          # Plain-text protocol reference (source of truth: cheetcode/protocol.py)
+│   ├── cheetcode/
+│   │   ├── __main__.py        # Entry point: `python -m cheetcode`
+│   │   ├── config.py          # Settings (phase lengths, limits) from environment variables
+│   │   ├── protocol.py        # Every WebSocket message, both directions (Pydantic models)
+│   │   ├── server.py          # Connections: binds each socket to a player, dispatches messages
+│   │   ├── rooms.py           # Rooms: members, host, per-room lock, the 1-second game clock
+│   │   ├── problems.py        # Loads and validates the problem bank
+│   │   ├── game/
+│   │   │   ├── state.py       # Game rules as a pure state machine (no I/O)
+│   │   │   ├── events.py      # What happened; returned by the game
+│   │   │   └── views.py       # Events → per-player messages (hides the imposter and problem)
+│   │   └── runner/
+│   │       ├── runner.py      # Runs a solution in a resource-limited subprocess
+│   │       └── harness.py     # Script that runs inside that subprocess
 │   ├── data/
 │   │   └── problems.json      # Problem bank + test cases
-│   ├── managers/
-│   │   ├── roomManager.py     # Creates/looks up/removes rooms, generates room codes
-│   │   ├── timeManager.py     # Briefing / coding / turn / voting countdowns
-│   │   └── testRunner.py      # Runs submitted code against test cases in a subprocess
-│   └── models/
-│       ├── room.py            # Room: players, broadcast, game creation, phase durations
-│       ├── game.py            # Game state machine, turns, commits, chat, votes
-│       └── player.py          # Player: id, role, votes, ready flag, socket
+│   └── tests/                 # unit/ (rules, views, runner) and integration/ (real server)
 └── frontend/
     ├── index.html
     ├── vite.config.ts
     ├── package.json
     └── src/
-        ├── App.tsx            # Routes + context providers
+        ├── App.tsx            # Providers + routes
         ├── main.tsx
-        ├── contexts/
-        │   ├── SocketContext.tsx  # WebSocket connection, send(), onMessage() pub/sub
-        │   ├── RoomContext.tsx    # Room code, username, lobby player list
-        │   └── GameContext.tsx    # All in-game state, driven by server messages
+        ├── protocol/          # Message types generated from backend/cheetcode/protocol.py
+        ├── net/               # GameSocket: one typed WebSocket connection
+        ├── session/           # Reducer holding room + game state, player actions, route guard
+        ├── lib/               # Formatting helpers
         ├── pages/
         │   ├── Welcome.tsx    # Landing page: create / join / how to play
         │   ├── Lobby.tsx      # Waiting room
         │   └── Game.tsx       # Renders the panel for the current phase
-        └── components/        # Panels (Briefing, Problem, Editor, Console, Commit,
-                               # CodingOver, Results, Error), sidebars, cards, forms
+        ├── components/        # Panels (Briefing, Problem, Editor, Console, Commit,
+        │                      # CodingOver, Results, Error), sidebars, cards, forms
+        └── test/              # Test setup and a fake server for UI tests
 ```
 
 ---
@@ -115,12 +121,31 @@ cd CheetCode
 ### 2. Run the backend
 
 ```bash
+cd backend
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r backend/requirements.txt
+pip install -r requirements.txt
 
-python -m backend.server
+python -m cheetcode
 # Running on ws://0.0.0.0:8765
+```
+
+Optional environment variables:
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `HOST`, `PORT` | `0.0.0.0`, `8765` | Where the server listens |
+| `CHEETCODE_ALLOWED_ORIGINS` | any | Comma-separated browser origins allowed to connect, e.g. `https://cheetcode.example` |
+| `CHEETCODE_BRIEFING_SECONDS`, `CHEETCODE_CODING_SECONDS`, `CHEETCODE_TURN_SECONDS`, `CHEETCODE_VOTING_SECONDS` | `30`, `300`, `30`, `120` | Phase lengths |
+
+Submitted code runs in a subprocess with CPU, memory, file and process limits and an empty environment. That is not a full sandbox: in production, run the backend in a container with no network access, as a non-root user.
+
+To run the tests and linter:
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+pytest                    # ~25s; `pytest -m "not slow"` skips timer tests
 ```
 
 ### 3. Run the frontend
@@ -133,4 +158,20 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints (http://localhost:5173). To try a game by yourself, open 3 or more browser tabs and join the same room with different usernames.
+Open the URL Vite prints (http://localhost:5173). To try a game by yourself, open 3 or more browser tabs and join the same room with different usernames. Set `VITE_BACKEND_URL` (e.g. `wss://api.example`) if the backend isn't at `ws://localhost:8765`.
+
+To run the tests and linter:
+
+```bash
+npm test
+npm run lint
+```
+
+### Changing the protocol
+
+Messages are defined once, in `backend/cheetcode/protocol.py`. After changing them, regenerate the frontend's types (CI fails if they're out of date):
+
+```bash
+cd backend && python scripts/export_schema.py ../frontend/src/protocol/schema.json
+cd ../frontend && npm run gen:protocol
+```

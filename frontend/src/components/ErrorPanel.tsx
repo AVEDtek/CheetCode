@@ -1,30 +1,13 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
-import { useRoom } from "../contexts/RoomContext.tsx";
-import { useGame } from "../contexts/GameContext.tsx";
-
-import { useNavigate } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
 
+import { useGame, useSession } from "../session/sessionContext.ts";
+
 export default function ErrorPanel() {
-    const { send, isConnected } = useSocket();
-    const { roomId, username } = useRoom();
-    const { gameErrorMessage } = useGame();
+    const { actions } = useSession();
+    const { abortMessage } = useGame();
 
-    const navigate = useNavigate();
-
-    const onMainMenuClick = () => {
-        if (!isConnected) {
-            console.error("Socket not connected");
-            return;
-        }
-        const request = {
-            type: "leave-room",
-            roomId: roomId,
-            playerId: username
-        };
-        send(request);
-        navigate("/");
-    }
+    // Leaving resets the session, which sends the player back to the main menu.
+    const onMainMenuClick = actions.leaveRoom;
 
     return (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
@@ -44,7 +27,7 @@ export default function ErrorPanel() {
                         </div>
                         <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-red-300">Something Went Wrong</p>
                         <p className="text-sm leading-relaxed text-gray-300">
-                            {gameErrorMessage || "An unexpected game error occurred."}
+                            {abortMessage || "An unexpected game error occurred."}
                         </p>
                     </div>
 

@@ -1,11 +1,9 @@
-import { useGame } from "../contexts/GameContext.tsx";
-import { useSocket } from "../contexts/SocketContext.tsx";
-
-import { useState, useEffect } from "react";
-
-import TestCard from "./TestCard.tsx";
+import { useEffect, useState } from "react";
 
 import { GripHorizontal } from "lucide-react";
+
+import { useGame } from "../session/sessionContext.ts";
+import TestCard from "./TestCard.tsx";
 
 type ConsolePanelProps = {
     height: number;
@@ -13,51 +11,39 @@ type ConsolePanelProps = {
     onResize: (newHeight: number) => void;
 };
 
+const HIDDEN = "Hidden from the imposter";
+
+/** Error output (tracebacks, time limits) as trimmed, non-empty lines. */
+function formatOutput(value: unknown): string {
+    return String(value ?? "")
+        .replace(/\\r\\n/g, "\n")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join("\n");
+}
+
 export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelProps) {
-    const { onMessage } = useSocket();
-    const { testCycle } = useGame();
+    const { testCycle, testResults } = useGame();
 
     const [isResizing, setIsResizing] = useState<boolean>(false);
     const [highlightedCard, setHighlightedCard] = useState<number>(0);
-    const [error, setError] = useState<boolean>(false);
-    const [timeLimitExceeded, setTimeLimitExceeded] = useState<boolean>(false);
-    const [outputs, setOutputs] = useState<any[]>([]);
-    const [passed, setPassed] = useState<boolean[]>([]);
 
-    const formatOutput = (value: any) => {
-        return value
-            .replace(/\\r\\n/g, "\n")
-            .split("\n")
-            .map((line: string) => line.trim())
-            .filter(Boolean)
-            .join("\n");
-    };
+    const error = testResults?.error ?? false;
+    const timeLimitExceeded = testResults?.timeLimitExceeded ?? false;
+    const outputs = testResults?.outputList ?? [];
+    const passed = testResults?.passedList ?? [];
 
-    useEffect(() => {
-        const unsubTestResults = onMessage("test-results", (data) => {
-            setError(data.error);
-            setTimeLimitExceeded(data.timeLimitExceeded);
-            setOutputs(data.outputList);
-            setPassed(data.passedList);
-        });
-
-        return () => unsubTestResults();
-    }, [onMessage]);
+    // The imposter gets no test cases, so only results tell them how many there are.
+    const caseCount = testCycle.length || passed.length;
+    const testCase = testCycle[highlightedCard];
 
     const handleCardClick = (index: number) => {
-        setHighlightedCard(index)
+        setHighlightedCard(index);
     };
 
     const handleMouseDown = () => {
         setIsResizing(true);
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-        if (isResizing) {
-            const deltaVh = (e.movementY / window.innerHeight) * 100;
-            const newHeight = Math.min(45, Math.max(5, height - deltaVh));
-            onResize(newHeight);
-        }
     };
 
     const handleMouseUp = () => {
@@ -65,19 +51,21 @@ export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelP
     };
 
     useEffect(() => {
-        if (isResizing) {
-            window.addEventListener("mousemove", handleMouseMove);
-            window.addEventListener("mouseup", handleMouseUp);
-        } else {
-            window.removeEventListener("mousemove", handleMouseMove);
-            window.removeEventListener("mouseup", handleMouseUp);
-        }
+        if (!isResizing) return;
 
+        const handleMouseMove = (e: MouseEvent) => {
+            const deltaVh = (e.movementY / window.innerHeight) * 100;
+            onResize(Math.min(45, Math.max(5, height - deltaVh)));
+        };
+        const stopResizing = () => setIsResizing(false);
+
+        window.addEventListener("mousemove", handleMouseMove);
+        window.addEventListener("mouseup", stopResizing);
         return () => {
             window.removeEventListener("mousemove", handleMouseMove);
-            window.removeEventListener("mouseup", handleMouseUp);
+            window.removeEventListener("mouseup", stopResizing);
         };
-    }, [isResizing, handleMouseMove, handleMouseUp]);
+    }, [isResizing, height, onResize]);
 
     return (
         <>
@@ -104,7 +92,7 @@ export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelP
                     </div>
 
                     <div className="flex flex-wrap gap-1.5">
-                        {testCycle.map((_, index) => (
+                        {Array.from({ length: caseCount }).map((_, index) => (
                             <div key={index}>
                                 {passed.length > 0 ?
                                     <TestCard index={index} passed={passed[index]} highlight={index === highlightedCard} handleCardClick={handleCardClick} /> :
@@ -116,9 +104,11 @@ export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelP
                     <div className="rounded-xl border border-gray-700 bg-brand-gray-light/40 p-4">
                         <p className="text-xs uppercase tracking-widest font-semibold text-gray-500 mb-2">Input</p>
                         <pre className="bg-brand-gray-light text-gray-300 p-3 rounded-xl min-h-10 font-mono text-sm whitespace-pre-wrap break-words border border-gray-700">
-                            {Object.entries(testCycle[highlightedCard].input)
-                                .map(([key, value]) => `${key}: ${JSON.stringify(value, null, 2)}`)
-                                .join(", ")}
+                            {testCase
+                                ? Object.entries(testCase.input)
+                                    .map(([key, value]) => `${key}: ${JSON.stringify(value, null, 2)}`)
+                                    .join(", ")
+                                : HIDDEN}
                         </pre>
                     </div>
 
@@ -134,7 +124,7 @@ export default function ConsolePanel({ height, isOpen, onResize }: ConsolePanelP
                     <div className="rounded-xl border border-gray-700 bg-brand-gray-light/40 p-4">
                         <p className="text-xs uppercase tracking-widest font-semibold text-gray-500 mb-2">Expected Result</p>
                         <pre className="bg-brand-gray-light text-gray-300 p-3 rounded-xl min-h-10 font-mono text-sm whitespace-pre-wrap break-words border border-gray-700">
-                            {JSON.stringify(testCycle[highlightedCard].expected, null, 2)}
+                            {testCase ? JSON.stringify(testCase.expected, null, 2) : HIDDEN}
                         </pre>
                     </div>
                 </div>

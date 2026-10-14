@@ -1,0 +1,977 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Protocol",
+  "description": "Generated from backend/cheetcode/protocol.py. Do not edit.",
+  "type": "object",
+  "properties": {
+    "client": {
+      "$ref": "#/$defs/ClientMessage"
+    },
+    "server": {
+      "$ref": "#/$defs/ServerMessage"
+    }
+  },
+  "required": [
+    "client",
+    "server"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "BriefingOver": {
+      "properties": {
+        "type": {
+          "const": "briefing-over",
+          "default": "briefing-over",
+          "type": "string"
+        }
+      },
+      "title": "BriefingOver",
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "BriefingTimeLeft": {
+      "properties": {
+        "type": {
+          "const": "briefing-time-left",
+          "default": "briefing-time-left",
+          "type": "string"
+        },
+        "briefingTimeLeft": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "briefingTimeLeft"
+      ],
+      "title": "BriefingTimeLeft",
+      "type": "object"
+    },
+    "CastVote": {
+      "properties": {
+        "type": {
+          "const": "cast-vote",
+          "type": "string"
+        },
+        "votedId": {
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "votedId"
+      ],
+      "title": "CastVote",
+      "type": "object"
+    },
+    "ChatMessage": {
+      "properties": {
+        "sender": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sender",
+        "message",
+        "timestamp"
+      ],
+      "title": "ChatMessage",
+      "type": "object"
+    },
+    "ChatUpdate": {
+      "properties": {
+        "type": {
+          "const": "chat-update",
+          "default": "chat-update",
+          "type": "string"
+        },
+        "chat": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "chat"
+      ],
+      "title": "ChatUpdate",
+      "type": "object"
+    },
+    "ClientMessage": {
+      "title": "ClientMessage",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/CreateRoom"
+        },
+        {
+          "$ref": "#/$defs/JoinRoom"
+        },
+        {
+          "$ref": "#/$defs/LeaveRoom"
+        },
+        {
+          "$ref": "#/$defs/StartGame"
+        },
+        {
+          "$ref": "#/$defs/SetReady"
+        },
+        {
+          "$ref": "#/$defs/NewCode"
+        },
+        {
+          "$ref": "#/$defs/RunTests"
+        },
+        {
+          "$ref": "#/$defs/SendMessage"
+        },
+        {
+          "$ref": "#/$defs/CastVote"
+        }
+      ]
+    },
+    "CodingOver": {
+      "properties": {
+        "type": {
+          "const": "coding-over",
+          "default": "coding-over",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "solved",
+            "timeout"
+          ],
+          "type": "string"
+        },
+        "solvedBy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "commits": {
+          "items": {
+            "$ref": "#/$defs/Commit"
+          },
+          "type": "array"
+        },
+        "votes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "chat": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "reason",
+        "commits",
+        "votes",
+        "chat"
+      ],
+      "title": "CodingOver",
+      "type": "object"
+    },
+    "CodingTimeLeft": {
+      "properties": {
+        "type": {
+          "const": "coding-time-left",
+          "default": "coding-time-left",
+          "type": "string"
+        },
+        "codingTimeLeft": {
+          "type": "integer"
+        },
+        "turnTimeLeft": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "codingTimeLeft",
+        "turnTimeLeft"
+      ],
+      "title": "CodingTimeLeft",
+      "type": "object"
+    },
+    "Commit": {
+      "properties": {
+        "player_id": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_id",
+        "code"
+      ],
+      "title": "Commit",
+      "type": "object"
+    },
+    "CreateRoom": {
+      "properties": {
+        "type": {
+          "const": "create-room",
+          "type": "string"
+        },
+        "playerId": {
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "playerId"
+      ],
+      "title": "CreateRoom",
+      "type": "object"
+    },
+    "GamePlayersUpdate": {
+      "properties": {
+        "type": {
+          "const": "game-players-update",
+          "default": "game-players-update",
+          "type": "string"
+        },
+        "playerList": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "currentPlayer": {
+          "type": "string"
+        },
+        "chat": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "playerList",
+        "currentPlayer",
+        "chat"
+      ],
+      "title": "GamePlayersUpdate",
+      "type": "object"
+    },
+    "GameStarted": {
+      "properties": {
+        "type": {
+          "const": "game-started",
+          "default": "game-started",
+          "type": "string"
+        },
+        "playerList": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "imposterId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "chat": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProblemView"
+            },
+            {
+              "$ref": "#/$defs/ImposterBrief"
+            }
+          ]
+        },
+        "testCycle": {
+          "items": {
+            "$ref": "#/$defs/TestCase"
+          },
+          "type": "array"
+        },
+        "turnSeconds": {
+          "type": "integer"
+        },
+        "votingSeconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "playerList",
+        "chat",
+        "problem",
+        "testCycle",
+        "turnSeconds",
+        "votingSeconds"
+      ],
+      "title": "GameStarted",
+      "type": "object"
+    },
+    "ImposterBrief": {
+      "description": "What the imposter sees: topic hints and the starter code, nothing else.",
+      "properties": {
+        "topics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "topics",
+        "code"
+      ],
+      "title": "ImposterBrief",
+      "type": "object"
+    },
+    "ImposterDisconnected": {
+      "properties": {
+        "type": {
+          "const": "imposter-disconnected",
+          "default": "imposter-disconnected",
+          "type": "string"
+        }
+      },
+      "title": "ImposterDisconnected",
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "JoinRoom": {
+      "properties": {
+        "type": {
+          "const": "join-room",
+          "type": "string"
+        },
+        "roomId": {
+          "maxLength": 64,
+          "type": "string"
+        },
+        "playerId": {
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "roomId",
+        "playerId"
+      ],
+      "title": "JoinRoom",
+      "type": "object"
+    },
+    "LeaveRoom": {
+      "properties": {
+        "type": {
+          "const": "leave-room",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "LeaveRoom",
+      "type": "object"
+    },
+    "NewCode": {
+      "properties": {
+        "type": {
+          "const": "new-code",
+          "type": "string"
+        },
+        "code": {
+          "maxLength": 20000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code"
+      ],
+      "title": "NewCode",
+      "type": "object"
+    },
+    "NewCodeBroadcast": {
+      "properties": {
+        "type": {
+          "const": "new-code",
+          "default": "new-code",
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code"
+      ],
+      "title": "NewCodeBroadcast",
+      "type": "object"
+    },
+    "NextTurn": {
+      "properties": {
+        "type": {
+          "const": "next-turn",
+          "default": "next-turn",
+          "type": "string"
+        },
+        "currentPlayer": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "chat": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "currentPlayer",
+        "code",
+        "chat"
+      ],
+      "title": "NextTurn",
+      "type": "object"
+    },
+    "NotEnoughPlayers": {
+      "properties": {
+        "type": {
+          "const": "not-enough-players",
+          "default": "not-enough-players",
+          "type": "string"
+        }
+      },
+      "title": "NotEnoughPlayers",
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "PlayerReady": {
+      "properties": {
+        "type": {
+          "const": "player-ready",
+          "default": "player-ready",
+          "type": "string"
+        },
+        "readyCount": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "readyCount"
+      ],
+      "title": "PlayerReady",
+      "type": "object"
+    },
+    "ProblemView": {
+      "description": "What crewmates see.",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "examples": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "constraints": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "topics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "difficulty",
+        "description",
+        "examples",
+        "constraints",
+        "topics",
+        "code"
+      ],
+      "title": "ProblemView",
+      "type": "object"
+    },
+    "RoomCreated": {
+      "properties": {
+        "type": {
+          "const": "room-created",
+          "default": "room-created",
+          "type": "string"
+        },
+        "roomId": {
+          "type": "string"
+        },
+        "playerId": {
+          "type": "string"
+        },
+        "minPlayers": {
+          "type": "integer"
+        },
+        "maxPlayers": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "roomId",
+        "playerId",
+        "minPlayers",
+        "maxPlayers"
+      ],
+      "title": "RoomCreated",
+      "type": "object"
+    },
+    "RoomJoined": {
+      "properties": {
+        "type": {
+          "const": "room-joined",
+          "default": "room-joined",
+          "type": "string"
+        },
+        "roomId": {
+          "type": "string"
+        },
+        "playerId": {
+          "type": "string"
+        },
+        "playerList": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "minPlayers": {
+          "type": "integer"
+        },
+        "maxPlayers": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "roomId",
+        "playerId",
+        "playerList",
+        "minPlayers",
+        "maxPlayers"
+      ],
+      "title": "RoomJoined",
+      "type": "object"
+    },
+    "RoomPlayersUpdate": {
+      "properties": {
+        "type": {
+          "const": "room-players-update",
+          "default": "room-players-update",
+          "type": "string"
+        },
+        "playerList": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "playerList"
+      ],
+      "title": "RoomPlayersUpdate",
+      "type": "object"
+    },
+    "RunTests": {
+      "properties": {
+        "type": {
+          "const": "run-test-cycle",
+          "type": "string"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "RunTests",
+      "type": "object"
+    },
+    "SendMessage": {
+      "properties": {
+        "type": {
+          "const": "send-message",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": ""
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ],
+      "title": "SendMessage",
+      "type": "object"
+    },
+    "ServerError": {
+      "properties": {
+        "type": {
+          "const": "error",
+          "default": "error",
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message"
+      ],
+      "title": "ServerError",
+      "type": "object"
+    },
+    "ServerMessage": {
+      "title": "ServerMessage",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RoomCreated"
+        },
+        {
+          "$ref": "#/$defs/RoomJoined"
+        },
+        {
+          "$ref": "#/$defs/UnableToJoin"
+        },
+        {
+          "$ref": "#/$defs/RoomPlayersUpdate"
+        },
+        {
+          "$ref": "#/$defs/GameStarted"
+        },
+        {
+          "$ref": "#/$defs/BriefingTimeLeft"
+        },
+        {
+          "$ref": "#/$defs/PlayerReady"
+        },
+        {
+          "$ref": "#/$defs/BriefingOver"
+        },
+        {
+          "$ref": "#/$defs/CodingTimeLeft"
+        },
+        {
+          "$ref": "#/$defs/NewCodeBroadcast"
+        },
+        {
+          "$ref": "#/$defs/NextTurn"
+        },
+        {
+          "$ref": "#/$defs/ChatUpdate"
+        },
+        {
+          "$ref": "#/$defs/TestResults"
+        },
+        {
+          "$ref": "#/$defs/CodingOver"
+        },
+        {
+          "$ref": "#/$defs/VoteCasted"
+        },
+        {
+          "$ref": "#/$defs/VotingTimeLeft"
+        },
+        {
+          "$ref": "#/$defs/VotingOver"
+        },
+        {
+          "$ref": "#/$defs/GamePlayersUpdate"
+        },
+        {
+          "$ref": "#/$defs/ImposterDisconnected"
+        },
+        {
+          "$ref": "#/$defs/NotEnoughPlayers"
+        },
+        {
+          "$ref": "#/$defs/ServerError"
+        }
+      ]
+    },
+    "SetReady": {
+      "properties": {
+        "type": {
+          "const": "set-ready",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SetReady",
+      "type": "object"
+    },
+    "StartGame": {
+      "properties": {
+        "type": {
+          "const": "start-game",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "StartGame",
+      "type": "object"
+    },
+    "TestCase": {
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "expected": {}
+      },
+      "required": [
+        "input",
+        "expected"
+      ],
+      "title": "TestCase",
+      "type": "object"
+    },
+    "TestResults": {
+      "properties": {
+        "type": {
+          "const": "test-results",
+          "default": "test-results",
+          "type": "string"
+        },
+        "error": {
+          "type": "boolean"
+        },
+        "timeLimitExceeded": {
+          "type": "boolean"
+        },
+        "outputList": {
+          "items": {},
+          "type": "array"
+        },
+        "passedList": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "error",
+        "timeLimitExceeded",
+        "outputList",
+        "passedList"
+      ],
+      "title": "TestResults",
+      "type": "object"
+    },
+    "UnableToJoin": {
+      "properties": {
+        "type": {
+          "const": "unable-to-join",
+          "default": "unable-to-join",
+          "type": "string"
+        },
+        "errorMessage": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "errorMessage"
+      ],
+      "title": "UnableToJoin",
+      "type": "object"
+    },
+    "VoteCasted": {
+      "properties": {
+        "type": {
+          "const": "vote-casted",
+          "default": "vote-casted",
+          "type": "string"
+        },
+        "voteList": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "chat": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "voteList",
+        "chat"
+      ],
+      "title": "VoteCasted",
+      "type": "object"
+    },
+    "VotingOver": {
+      "properties": {
+        "type": {
+          "const": "voting-over",
+          "default": "voting-over",
+          "type": "string"
+        },
+        "voted": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "votedCorrectly": {
+          "type": "boolean"
+        },
+        "imposterId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "voted",
+        "votedCorrectly",
+        "imposterId"
+      ],
+      "title": "VotingOver",
+      "type": "object"
+    },
+    "VotingTimeLeft": {
+      "properties": {
+        "type": {
+          "const": "voting-time-left",
+          "default": "voting-time-left",
+          "type": "string"
+        },
+        "votingTimeLeft": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "votingTimeLeft"
+      ],
+      "title": "VotingTimeLeft",
+      "type": "object"
+    }
+  }
+}

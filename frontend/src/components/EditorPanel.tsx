@@ -1,8 +1,6 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
-import { useRoom } from "../contexts/RoomContext.tsx";
-import { useGame } from "../contexts/GameContext.tsx";
-
 import { useState } from "react";
+
+import { useGame, useSession } from "../session/sessionContext.ts";
 
 import Editor from "@monaco-editor/react";
 import ConsolePanel from "./ConsolePanel.tsx";
@@ -10,44 +8,19 @@ import ConsolePanel from "./ConsolePanel.tsx";
 import { ChevronUp, ChevronDown, Lock } from "lucide-react";
 
 export default function EditorPanel() {
-    const { isConnected, send } = useSocket();
-    const { roomId, username } = useRoom();
-    const { currentPlayer, code, setCode } = useGame();
+    const { state: { username }, actions } = useSession();
+    const { currentPlayer, code } = useGame();
 
     const [isConsoleOpen, setIsConsoleOpen] = useState<boolean>(false);
     const [editorHeight, setEditorHeight] = useState<number>(75);
     const [consoleHeight, setConsoleHeight] = useState<number>(0);
 
-    const handleEditorChange = (code: string | undefined) => {
-        if (code !== undefined) {
-            setCode(code);
-
-            if (!isConnected) {
-                console.error("Socket not connected");
-                return;
-            }
-            const request = {
-                type: "new-code",
-                roomId: roomId,
-                code: code
-            };
-            send(request);
-        }
+    const handleEditorChange = (newCode: string | undefined) => {
+        if (newCode !== undefined) actions.editCode(newCode);
     };
 
     const runCode = () => {
-        if (!isConnected) {
-            console.error("Socket not connected");
-            return;
-        }
-        const request = {
-            type: "run-test-cycle",
-            roomId: roomId,
-            playerId: username,
-            code: code
-        }
-        send(request);
-        if (!isConsoleOpen) {
+        if (actions.runTests() && !isConsoleOpen) {
             toggleConsole();
         }
     };

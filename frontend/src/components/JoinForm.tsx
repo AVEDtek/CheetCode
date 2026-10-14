@@ -1,58 +1,25 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
-
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 import { ClipboardPaste } from "lucide-react";
+
+import { useSocketEvent } from "../net/socketContext.ts";
+import { useSession } from "../session/sessionContext.ts";
 
 type JoinFormProps = {
   onCancelJoinClick: () => void;
 };
 
 export default function JoinForm({ onCancelJoinClick }: JoinFormProps) {
-  const {
-    isConnected,
-    send,
-    onMessage
-  } = useSocket();
+  const { actions } = useSession();
 
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [username, setUsername] = useState<string>("");
   const [roomId, setRoomId] = useState<string>("");
 
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const unsubRoomJoin = onMessage("room-joined", (data) => {
-      navigate("/Lobby", {
-        state: {
-          roomId: data.roomId,
-          username: data.playerId,
-          players: data.playerList,
-        },
-      });
-    });
-
-    const unsubUnableToJoin = onMessage("unable-to-join", (data) => {
-      setErrorMessage(data.errorMessage);
-    });
-
-    return () => {
-      unsubRoomJoin();
-      unsubUnableToJoin();
-    };
-  }, [onMessage, navigate, username]);
+  // On success the session moves to the lobby; only rejections need handling here.
+  useSocketEvent("unable-to-join", (message) => setErrorMessage(message.errorMessage));
 
   function onJoinClick() {
-    if (!isConnected) {
-      console.error("Socket not connected");
-      return;
-    }
-    const request = {
-      type: "join-room",
-      roomId: roomId,
-      playerId: username,
-    };
-    send(request);
+    actions.joinRoom(roomId, username);
   }
 
   async function onPasteRoomCodeClick() {

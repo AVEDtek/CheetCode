@@ -1,49 +1,21 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
-import { useRoom } from "../contexts/RoomContext.tsx";
-import { useGame } from "../contexts/GameContext.tsx";
-
 import { useState } from "react";
 
+import { useGame, useSession } from "../session/sessionContext.ts";
+import { isProblemView } from "../session/sessionReducer.ts";
+import { ImposterRoleCard, ProblemDetails, ProblemHeading, TopicChips } from "./shared/Problem.tsx";
+
 export default function BriefingPanel() {
-    const { send, isConnected } = useSocket();
-    const { roomId, username } = useRoom();
-    const {
-        briefingTime,
-        players,
-        readyCount,
-        problem,
-        imposter
-    } = useGame();
+    const { actions } = useSession();
+    const { briefingTime, players, readyCount, problem } = useGame();
 
     const [isBriefingOpen, setIsBriefingOpen] = useState<boolean>(true);
     const [isReady, setIsReady] = useState<boolean>(false);
 
     function handleCloseBriefing() {
-        if (!isConnected) {
-            console.error("Socket not connected");
-            return;
-        }
-
+        if (!actions.setReady()) return;
         setIsBriefingOpen(false);
         setIsReady(true);
-
-        const request = {
-            type: "set-ready",
-            roomId: roomId,
-            playerId: username
-        };
-        send(request);
     }
-
-    if (!problem || problem.title === "" || problem.description === "" || problem.difficulty === "") {
-        return null;
-    }
-
-    const difficultyStyle = problem.difficulty === "Easy"
-        ? "bg-green-500/20 text-green-300 border-green-500/30"
-        : problem.difficulty === "Medium"
-            ? "bg-yellow-500/20 text-yellow-300 border-yellow-500/30"
-            : "bg-red-500/20 text-red-300 border-red-500/30";
 
     return (
         <>
@@ -66,15 +38,17 @@ export default function BriefingPanel() {
 
                         <div className="p-6">
                             <div className="min-w-0">
-                                {username === imposter ? (
+                                {isProblemView(problem) ? (
                                     <div className="space-y-4">
-                                        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-6 text-center">
-                                            <p className="text-xs uppercase tracking-widest font-semibold text-red-300">Role</p>
-                                            <h2 className="mt-1 text-2xl font-bold text-red-200">You are the Imposter</h2>
-                                            <p className="mt-2 text-sm text-gray-400">
-                                                Blend in, gather clues, and avoid getting voted out.
-                                            </p>
+                                        <ProblemHeading problem={problem} />
+
+                                        <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1 text-gray-300 custom-scrollbar">
+                                            <ProblemDetails problem={problem} />
                                         </div>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        <ImposterRoleCard />
 
                                         <div className="rounded-xl border border-gray-700 bg-brand-gray-light/40 p-4">
                                             <p className="mb-2 text-xs uppercase tracking-widest font-semibold text-gray-500">Mission</p>
@@ -85,55 +59,7 @@ export default function BriefingPanel() {
 
                                         <div className="rounded-xl border border-gray-700 bg-brand-gray-light/40 p-4">
                                             <p className="mb-3 text-xs uppercase tracking-widest font-semibold text-gray-500">Hints</p>
-                                            <div className="flex flex-wrap gap-2">
-                                                {(problem.topics ?? []).map((topic: string, index: number) => (
-                                                    <span
-                                                        key={index}
-                                                        className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-200"
-                                                    >
-                                                        {topic}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="space-y-4">
-                                        <div className="space-y-2">
-                                            <h1 className="text-2xl font-bold leading-tight text-gray-100">
-                                                {problem.title}
-                                            </h1>
-                                            <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${difficultyStyle}`}>
-                                                {problem.difficulty}
-                                            </span>
-                                        </div>
-
-                                        <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1 text-gray-300 custom-scrollbar">
-                                            {/* <div className="rounded-xl border border-gray-700 bg-brand-gray-light/40 p-4"> */}
-                                            <p className="leading-relaxed">{problem.description}</p>
-                                            {/* </div> */}
-
-                                            <div className="space-y-3">
-                                                {(problem.examples ?? []).map((example: string, index: number) => (
-                                                    <div key={index}>
-                                                        <p className="mb-1 text-sm font-semibold text-gray-300">Example {index + 1}</p>
-                                                        <pre className="rounded-xl border border-gray-700 bg-brand-gray-light p-3 whitespace-pre-wrap text-sm font-mono text-gray-300">
-                                                            {example}
-                                                        </pre>
-                                                    </div>
-                                                ))}
-                                            </div>
-
-                                            <div className="rounded-xl border border-gray-700 bg-brand-gray-light/40 p-4">
-                                                <p className="mb-2 text-xs uppercase tracking-widest font-semibold text-gray-500">Constraints</p>
-                                                <ul className="list-disc space-y-1 pl-5">
-                                                    {(problem.constraints ?? []).map((constraint: string, index: number) => (
-                                                        <li key={index} className="text-sm text-gray-400">
-                                                            {constraint}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
+                                            <TopicChips topics={problem.topics} />
                                         </div>
                                     </div>
                                 )}

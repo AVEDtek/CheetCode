@@ -1,51 +1,24 @@
-import { useSocket } from "../contexts/SocketContext.tsx";
+import { useState } from "react";
 
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useSocketEvent } from "../net/socketContext.ts";
+import { useSession } from "../session/sessionContext.ts";
 
 type CreateFormProps = {
   onCancelCreateClick: () => void;
 };
 
 export default function CreateForm({ onCancelCreateClick }: CreateFormProps) {
-  const {
-    isConnected,
-    send,
-    onMessage
-  } = useSocket();
+  const { actions } = useSession();
 
-  const navigate = useNavigate();
-
+  const [errorMessage, setErrorMessage] = useState<string>("");
   const [username, setUsername] = useState<string>("");
 
-  useEffect(() => {
-    const unsubRoomCreate = onMessage("room-created", (data) => {
-      navigate("/Lobby", {
-        state: {
-          roomId: data.roomId,
-          username: data.playerId,
-          players: [data.playerId],
-        },
-      });
-    });
-
-    return () => unsubRoomCreate();
-  }, [onMessage, navigate, username]);
+  // On success the session moves to the lobby; only rejections need handling here.
+  useSocketEvent("error", (message) => setErrorMessage(message.message));
 
   function onCreateClick() {
-    if (!username.trim()) {
-      console.error("Username cannot be empty");
-      return;
-    }
-    if (!isConnected) {
-      console.error("Socket not connected");
-      return;
-    }
-    const request = {
-      type: "create-room",
-      playerId: username,
-    };
-    send(request);
+    if (!username.trim()) return;
+    actions.createRoom(username);
   }
 
   const canCreate = username.trim() !== "";
@@ -73,6 +46,12 @@ export default function CreateForm({ onCancelCreateClick }: CreateFormProps) {
               className="border border-gray-700 rounded-xl bg-brand-gray-light text-gray-100 placeholder-gray-600 px-4 py-2.5 text-sm outline-none focus:border-purple-600 transition-colors duration-200"
             />
           </div>
+
+          {errorMessage && (
+            <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5">
+              <span className="text-red-400 text-sm">{errorMessage}</span>
+            </div>
+          )}
 
           <div className="flex gap-3">
             <button

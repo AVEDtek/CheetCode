@@ -1,96 +1,88 @@
-Definitions for all JSON messages sent between Frontend and Backend and fields they include
+Definitions for all JSON messages sent between Frontend and Backend and fields they include.
+The models in backend/cheetcode/protocol.py are the source of truth; keep this file in sync.
+The frontend's TypeScript types are generated from them (frontend/src/protocol/).
 
 Each JSON message starts with a 'type' field defining the purpose of the request/message
-For example, a request to create a room would have 'type' : 'create-room' 
+For example, a request to create a room would have 'type' : 'create-room'
+
+Identity: the server binds a connection to a player when it creates or joins a room.
+Requests after that act as that player; any 'playerId' or 'roomId' they carry is ignored.
+A connection is in at most one room; creating or joining another leaves the first.
+
+Errors: a request that is malformed or not allowed gets
+    Response: error
+        code      # e.g. "invalid-json", "not-your-turn", "wrong-phase", "already-voted"
+        message
 
 Frontend -> Backend:
     Request: create-room
-        playerId
+        playerId  # the username: trimmed, 1-20 characters, not "System"
     Response: room-created
         roomId
         playerId
+        minPlayers
+        maxPlayers
 
     Request: join-room
-        roomId
-        playerId
+        roomId    # case-insensitive
+        playerId  # the username, as above
     Response: room-joined
         roomId
         playerId
         playerList
+        minPlayers
+        maxPlayers
     Response: unable-to-join
         errorMessage
 
     Message: leave-room
-        roomId
-        playerId
 
-    Request: start-game
-        roomId
-    Response: game-started
-        playerList
-        imposterId
+    Request: start-game  # host only (the first player in playerList)
+    Response: game-started  # each player gets their own version
+        playerList  # in turn order
+        imposterId  # only sent to the imposter, set to their own id
         chat
-        problem
-        testCycle
+        problem     # the imposter gets only { topics, code }
+        testCycle   # empty for the imposter
+        turnSeconds
+        votingSeconds
 
-    Request: set-ready
-        roomId
-        playerId
+    Request: set-ready  # briefing only
     Response: player-ready
         readyCount
-    Response: briefing-over 
+    Response: briefing-over  # once every player is ready
 
-    Request: send-message:
-        roomId
-        playerId
-        message
-        timestamp
+    Request: send-message
+        message    # 1-500 characters
+        timestamp  # display string, e.g. "10:42 AM"
     Response: chat-update
         chat
 
-    Request: new-code
-        roomId
-        code
-    Response: new-code
+    Request: new-code  # current player only, during coding
+        code       # up to 20,000 characters
+    Response: new-code  # to every other player
         code
 
-    Request: run-test-cycle
-        roomId
-        playerId
-        code 
-    Response: test-results 
+    Request: run-test-cycle  # current player only, one run per room at a time
+        code  # optional and ignored: tests run against the shared code
+    Response: test-results  # to the requester only
         error
         timeLimitExceeded
         outputList
         passedList
-    Response: coding-over 
-        reason # "solved"
+    Response: coding-over  # to everyone, if every test passed
+        reason  # "solved"
         solvedBy
         commits
         votes
         chat
 
-    Request: next-turn
-        roomId
-        playerId
-        code
-    Response: next-turn 
-        currentPlayer
-        code
-        chat
-    Response: coding-over 
-        reason # "timeout"
-        commits
-        votes
-        chat
-
-    Request: cast-vote
-        roomId
-        playerId
+    Request: cast-vote  # voting only; once per player; not for yourself
         votedId
     Response: vote-casted
-        votes
+        voteList
         chat
+    Response: voting-over  # once every player has voted (fields below)
 
 Backend -> Frontend
     Message: room-players-update
@@ -110,14 +102,24 @@ Backend -> Frontend
         codingTimeLeft
         turnTimeLeft
 
+    Message: next-turn  # when the turn timer runs out; the shared code is committed
+        currentPlayer
+        code
+        chat
+
+    Message: coding-over  # when the coding timer runs out
+        reason  # "timeout"
+        commits
+        votes
+        chat
+
     Message: voting-time-left
         votingTimeLeft
-
-    Message: turn-over
 
     Message: voting-over
         voted
         votedCorrectly
+        imposterId
 
     Message: imposter-disconnected
 

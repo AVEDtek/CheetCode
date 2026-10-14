@@ -1,13 +1,12 @@
-import { useGame } from "../contexts/GameContext.tsx";
-
+import { formatClock } from "../lib/format.ts";
+import { useGame } from "../session/sessionContext.ts";
 import UserCard from "./UserCard.tsx";
-
-const TURN_DURATION = 30;
 
 export default function SideBar() {
     const {
         codingTime,
         turnTime,
+        turnSeconds,
         players,
         currentPlayer
     } = useGame();
@@ -21,19 +20,19 @@ export default function SideBar() {
                         <h2 className="text-gray-100 text-sm font-bold uppercase tracking-widest">Round</h2>
                     </div>
                     <div className="rounded-full border border-gray-700 bg-brand-gray-light/40 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-gray-400">
-                        {Math.floor(codingTime / 60)}:{String(codingTime % 60).padStart(2, "0")}
+                        {formatClock(codingTime)}
                     </div>
                 </div>
 
                 <div className="rounded-xl border border-gray-700 bg-brand-gray-light/40 p-4">
                     <p className="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Time Until Next Round</p>
                     <strong className="font-bold text-3xl text-white leading-tight tabular-nums">
-                        {Math.floor(turnTime / 60)}:{String(turnTime % 60).padStart(2, "0")}
+                        {formatClock(turnTime)}
                     </strong>
                     <div className="mt-3 h-1.5 w-full rounded-full bg-gray-700 overflow-hidden">
                         <div
                             className="h-full bg-purple-600 transition-all duration-1000"
-                            style={{ width: `${(turnTime / TURN_DURATION) * 100}%` }}
+                            style={{ width: `${(turnTime / turnSeconds) * 100}%` }}
                         />
                     </div>
                 </div>

@@ -5,7 +5,7 @@ import { useState } from "react";
 import Editor, { DiffEditor } from "@monaco-editor/react";
 import CommitCard from "./CommitCard.tsx";
 
-import { useGame } from "../contexts/GameContext.tsx";
+import { useGame } from "../session/sessionContext.ts";
 
 export default function VersionPanel() {
     const [selectedCommit, setSelectedCommit] = useState<number>(-1);
