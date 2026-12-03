@@ -13,7 +13,6 @@ CheetCode combines social deduction with LeetCode-style problem solving. Players
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
-- [Deploying](#deploying)
 
 ---
 
@@ -64,8 +63,8 @@ CheetCode combines social deduction with LeetCode-style problem solving. Players
 
 ```
 cheetcode/
+├── docs/                      # Product, architecture and API docs
 ├── backend/
-│   ├── endpoints.txt          # Plain-text protocol reference (source of truth: cheetcode/protocol.py)
 │   ├── cheetcode/
 │   │   ├── __main__.py        # Entry point: `python -m cheetcode`
 │   │   ├── config.py          # Settings: phase lengths and limits, plus env overrides (host, origins, runner)
@@ -141,11 +140,11 @@ Optional environment variables:
 | -------- | ------- | ------- |
 | `HOST`, `PORT` | `0.0.0.0`, `8765` | Where the server listens |
 | `CHEETCODE_ALLOWED_ORIGINS` | any | Comma-separated browser origins allowed to connect, e.g. `https://cheetcode.example` |
-| `CHEETCODE_RUNNER_URL` | unset | The [runner service](#deploying) that runs player code, e.g. `https://cheetcode-runner.onrender.com`. Unset: code runs on this host (development only, see below) |
+| `CHEETCODE_RUNNER_URL` | unset | The runner service that runs player code, e.g. `https://cheetcode-runner.onrender.com`. Unset: code runs on this host (development only, see below) |
 | `CHEETCODE_RUNNER_TOKEN` | unset | The runner service's shared token. Required when `CHEETCODE_RUNNER_URL` is set |
 | `CHEETCODE_RUNNER_REQUEST_TIMEOUT_SECONDS` | `20` | How long to wait for the runner service before telling the player to try again |
 
-Without `CHEETCODE_RUNNER_URL`, the backend runs submitted code itself, in a subprocess with CPU, memory, file and process limits and an empty environment. That code can still read the backend's files, including every problem's expected outputs in `data/problems.json`, so the backend logs a warning: use this for development and tests only. In production, [deploy the runner service](#deploying).
+Without `CHEETCODE_RUNNER_URL`, the backend runs submitted code itself, in a subprocess with CPU, memory, file and process limits and an empty environment. That code can still read the backend's files, including every problem's expected outputs in `data/problems.json`, so the backend logs a warning: use this for development and tests only. In production, use the runner service.
 
 To run the tests and linter:
 

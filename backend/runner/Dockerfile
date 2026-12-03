@@ -1,4 +1,4 @@
-# The runner service: runs player code for the CheetCode backend (see README, "Deploying").
+# The runner service: runs player code for the CheetCode backend.
 # Build from backend/, so the image can take the runner package and nothing else:
 #   docker build -f runner/Dockerfile -t cheetcode-runner .
 FROM python:3.12-slim

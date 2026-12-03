@@ -1,7 +1,7 @@
 """The runner service: runs player code on behalf of a backend on another host.
 
-Start it with `python -m cheetcode.runner.service`; see runner/Dockerfile and the
-README for deployment. It holds no problems and no expected outputs: the backend
+Start it with `python -m cheetcode.runner.service`; see runner/Dockerfile for
+deployment. It holds no problems and no expected outputs: the backend
 sends code, the entrypoint name and test inputs, and gets back the raw outputs to
 grade itself. Its only secret is the token, and player code runs as a separate,
 unprivileged user (CHEETCODE_RUNNER_USER) so that it can't read it.
