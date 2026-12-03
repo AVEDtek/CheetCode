@@ -36,12 +36,17 @@ def test_problem_without_tests_is_rejected():
 
 def test_settings_from_env():
     settings = Settings.from_env({
-        "HOST": "127.0.0.1", "PORT": "9000", "CHEETCODE_TURN_SECONDS": "5",
+        "HOST": "127.0.0.1", "PORT": "9000",
         "CHEETCODE_ALLOWED_ORIGINS": "https://a.example, https://b.example",
     })
-    assert (settings.host, settings.port, settings.turn_seconds) == ("127.0.0.1", 9000, 5)
+    assert (settings.host, settings.port) == ("127.0.0.1", 9000)
     assert settings.allowed_origins == ("https://a.example", "https://b.example")
-    assert settings.coding_seconds == 300
+
+
+def test_settings_phase_lengths_ignore_env():
+    settings = Settings.from_env({"CHEETCODE_TURN_SECONDS": "5"})
+    assert (settings.briefing_seconds, settings.coding_seconds,
+            settings.turn_seconds, settings.voting_seconds) == (30, 300, 30, 120)
 
 
 def test_settings_defaults_allow_any_origin():

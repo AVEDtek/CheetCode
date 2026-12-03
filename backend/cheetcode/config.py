@@ -15,6 +15,7 @@ class Settings:
     # None allows any origin, which is what local development needs.
     allowed_origins: Optional[tuple[str, ...]] = None
 
+    # Phase lengths are fixed here, not read from the environment.
     briefing_seconds: int = 30
     coding_seconds: int = 300
     turn_seconds: int = 30
@@ -43,17 +44,10 @@ class Settings:
         if runner_url and not runner_token:
             raise ValueError("CHEETCODE_RUNNER_URL is set but CHEETCODE_RUNNER_TOKEN is not")
 
-        def seconds(name: str, default: int) -> int:
-            return int(env.get(f"CHEETCODE_{name}_SECONDS", default))
-
         return cls(
             host=env.get("HOST", defaults.host),
             port=int(env.get("PORT", defaults.port)),
             allowed_origins=tuple(o.strip() for o in origins.split(",")) if origins else None,
-            briefing_seconds=seconds("BRIEFING", defaults.briefing_seconds),
-            coding_seconds=seconds("CODING", defaults.coding_seconds),
-            turn_seconds=seconds("TURN", defaults.turn_seconds),
-            voting_seconds=seconds("VOTING", defaults.voting_seconds),
             runner_url=runner_url,
             runner_token=runner_token,
             runner_request_timeout_seconds=float(env.get(

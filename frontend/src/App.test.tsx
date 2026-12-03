@@ -42,7 +42,7 @@ function inCoding(username: string, start = crewmateStart(PLAYERS)) {
     return app;
 }
 
-describe("welcome", () => {
+describe("home", () => {
     it("creating a room sends the username and opens the lobby", async () => {
         const { server, user } = renderApp();
 

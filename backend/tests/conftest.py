@@ -22,14 +22,14 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def _launch_server(tmp_path_factory, **seconds):
-    """Run `python -m cheetcode`; keyword args override phase lengths, e.g. TURN=1."""
+def _launch_server(tmp_path_factory, module="cheetcode"):
+    """Run `python -m <module>`: the real server, or a test entry point that wraps it."""
     port = _free_port()
-    env = {**os.environ, "HOST": "127.0.0.1", "PORT": str(port)}
-    env.update({f"CHEETCODE_{phase}_SECONDS": str(value) for phase, value in seconds.items()})
+    env = {**os.environ, "HOST": "127.0.0.1", "PORT": str(port),
+           "PYTHONPATH": os.pathsep.join(filter(None, [str(TESTS_DIR), os.environ.get("PYTHONPATH")]))}
     log = open(tmp_path_factory.mktemp("server") / "server.log", "w")  # noqa: SIM115 - closed in _stop_server
     proc = subprocess.Popen(
-        [sys.executable, "-m", "cheetcode"],
+        [sys.executable, "-m", module],
         cwd=BACKEND_DIR, env=env, stdout=log, stderr=subprocess.STDOUT,
     )
 
@@ -72,9 +72,7 @@ def server(tmp_path_factory):
 @pytest.fixture(scope="session")
 def fast_server(tmp_path_factory):
     """The server with phases shortened to seconds, for timer-driven behavior."""
-    proc, log, url = _launch_server(
-        tmp_path_factory, BRIEFING=2, TURN=1, CODING=3, VOTING=2
-    )
+    proc, log, url = _launch_server(tmp_path_factory, "support.fast_server")
     yield url
     _stop_server(proc, log)
 

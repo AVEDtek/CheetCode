@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
-import Welcome from "./pages/Welcome.tsx";
+import Home from "./pages/Home.tsx";
 import Lobby from "./pages/Lobby.tsx";
 import Game from "./pages/Game.tsx";
 
@@ -19,7 +19,7 @@ function App({ socket }: AppProps) {
         <SocketProvider socket={socket}>
             <SessionProvider>
                 <Routes>
-                    <Route path="/" element={<SessionRoute path="/"><Welcome /></SessionRoute>} />
+                    <Route path="/" element={<SessionRoute path="/"><Home /></SessionRoute>} />
                     <Route path="/Lobby" element={<SessionRoute path="/Lobby"><Lobby /></SessionRoute>} />
                     <Route path="/Game" element={<SessionRoute path="/Game"><Game /></SessionRoute>} />
                     <Route path="*" element={<Navigate to="/" replace />} />

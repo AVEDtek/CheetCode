@@ -6,7 +6,7 @@ import CreateForm from "../components/CreateForm.tsx"
 
 import { Github, CircleQuestionMark } from "lucide-react";
 
-export default function Welcome() {
+export default function Home() {
     const [isJoinOpen, setIsJoinOpen] = useState<boolean>(false);
     const [isInfoOpen, setIsInfoOpen] = useState<boolean>(false);
     const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);

@@ -68,7 +68,7 @@ cheetcode/
 │   ├── endpoints.txt          # Plain-text protocol reference (source of truth: cheetcode/protocol.py)
 │   ├── cheetcode/
 │   │   ├── __main__.py        # Entry point: `python -m cheetcode`
-│   │   ├── config.py          # Settings (phase lengths, limits) from environment variables
+│   │   ├── config.py          # Settings: phase lengths and limits, plus env overrides (host, origins, runner)
 │   │   ├── protocol.py        # Every WebSocket message, both directions (Pydantic models)
 │   │   ├── server.py          # Connections: binds each socket to a player, dispatches messages
 │   │   ├── rooms.py           # Rooms: members, host, per-room lock, the 1-second game clock
@@ -99,7 +99,7 @@ cheetcode/
         ├── session/           # Reducer holding room + game state, player actions, route guard
         ├── lib/               # Formatting helpers
         ├── pages/
-        │   ├── Welcome.tsx    # Landing page: create / join / how to play
+        │   ├── Home.tsx       # Landing page: create / join / how to play
         │   ├── Lobby.tsx      # Waiting room
         │   └── Game.tsx       # Renders the panel for the current phase
         ├── components/        # Panels (Briefing, Problem, Editor, Console, Commit,
@@ -141,7 +141,6 @@ Optional environment variables:
 | -------- | ------- | ------- |
 | `HOST`, `PORT` | `0.0.0.0`, `8765` | Where the server listens |
 | `CHEETCODE_ALLOWED_ORIGINS` | any | Comma-separated browser origins allowed to connect, e.g. `https://cheetcode.example` |
-| `CHEETCODE_BRIEFING_SECONDS`, `CHEETCODE_CODING_SECONDS`, `CHEETCODE_TURN_SECONDS`, `CHEETCODE_VOTING_SECONDS` | `30`, `300`, `30`, `120` | Phase lengths |
 | `CHEETCODE_RUNNER_URL` | unset | The [runner service](#deploying) that runs player code, e.g. `https://cheetcode-runner.onrender.com`. Unset: code runs on this host (development only, see below) |
 | `CHEETCODE_RUNNER_TOKEN` | unset | The runner service's shared token. Required when `CHEETCODE_RUNNER_URL` is set |
 | `CHEETCODE_RUNNER_REQUEST_TIMEOUT_SECONDS` | `20` | How long to wait for the runner service before telling the player to try again |
@@ -182,51 +181,4 @@ Messages are defined once, in `backend/cheetcode/protocol.py`. After changing th
 ```bash
 cd backend && python scripts/export_schema.py ../frontend/src/protocol/schema.json
 cd ../frontend && npm run gen:protocol
-```
-
----
-
-## Deploying
-
-Production is two services. Player code never runs on the backend, which holds the problem bank:
-
-- **Backend** (`python -m cheetcode`): the game server. It sends each test run's code, function name and test *inputs* to the runner service, and grades the outputs it gets back against the expected outputs, which never leave the backend.
-- **Runner service** (`python -m cheetcode.runner.service`, built from `backend/runner/Dockerfile`): runs code and returns raw outputs. It holds no problems and no secrets other than its token. Its image contains only the `cheetcode/runner` package.
-
-The runner's URL is public, so every `POST /run` must carry `Authorization: Bearer <token>`. In the container the service runs as root and starts each run as the unprivileged `sandbox` user, with an empty environment, so player code can't read the token from the service's environment. `sandbox` can only write to its own job directory, which is deleted after the run: when it starts, the service removes other users' write access to `/tmp`, `/var/tmp`, `/dev/shm`, `/run/lock` and `/dev/mqueue`, because Render mounts some of these at runtime, writable by everyone. If Render adds another such directory, add it to `SHARED_WRITABLE_DIRS` in `cheetcode/runner/service.py`.
-
-The one exception is `/opt/render-ssh`, which Render mounts writable by everyone and needs to stay that way: locking it makes deploys fail with "no open ports detected" even though the service is listening. Player code can leave small files there (at most 1 MiB each, written during its time limit). It can't reach the token or any expected outputs through it.
-
-### Runner service on Render
-
-1. Generate a token: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
-2. Create a **Web Service** from this repository with **Docker** as the runtime. Set **Root Directory** to `backend`, **Dockerfile Path** to `runner/Dockerfile` and **Docker Build Context Directory** to `.` (the image needs `backend/cheetcode/runner/`).
-3. Set the health check path to `/healthz`.
-4. Add the environment variable `CHEETCODE_RUNNER_TOKEN` (set it in the dashboard, not in a secret file: secret files may be readable by player code).
-
-| Variable | Default | Purpose |
-| -------- | ------- | ------- |
-| `CHEETCODE_RUNNER_TOKEN` | — | Required, at least 16 characters. Must match the backend's |
-| `CHEETCODE_RUNNER_USER` | `sandbox` in the image | User that player code runs as (the service must be root to switch to it). Unset runs code as the service's own user, which can read the token: development only |
-| `CHEETCODE_RUNNER_CONCURRENCY` | `2` | Runs at once. Each may use up to 512 MiB, so keep this low on small instances |
-| `CHEETCODE_RUNNER_MAX_TIMEOUT_SECONDS` | `10` | Upper limit on the time limit a request can ask for |
-| `HOST`, `PORT` | `0.0.0.0`, `10000` in the image | Where the service listens (Render sets `PORT`) |
-
-When every slot is busy for 10 seconds, the service answers `503` and the player sees "The test runner is busy".
-
-### Backend
-
-Set `CHEETCODE_RUNNER_URL` to the runner's `https://` URL and `CHEETCODE_RUNNER_TOKEN` to the same token. The backend refuses to start if the URL is set without the token. Set the backend's health check path to `/healthz`: it answers `200` over plain HTTP. Any other plain HTTP request is rejected (`426` or `400` in the logs), because the backend only speaks WebSocket.
-
-Free Render services sleep after 15 minutes without traffic and take up to a minute to wake. The backend pings the runner's `/healthz` (at most once a minute) when a room is created and when a game starts, so the runner is usually awake before coding begins. If a run still times out, or the runner is down or busy, the player gets an error in the console telling them to try again; the game, its timers and other players aren't affected.
-
-To try the runner service locally:
-
-```bash
-cd backend
-docker build -f runner/Dockerfile -t cheetcode-runner .
-docker run --rm -p 10000:10000 -e CHEETCODE_RUNNER_TOKEN=dev-token-0123456789 cheetcode-runner
-
-# in another terminal
-CHEETCODE_RUNNER_URL=http://127.0.0.1:10000 CHEETCODE_RUNNER_TOKEN=dev-token-0123456789 python -m cheetcode
 ```
