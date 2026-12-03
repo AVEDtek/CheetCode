@@ -31,8 +31,9 @@ from cheetcode.runner.execute import execute
 log = logging.getLogger("cheetcode.runner.service")
 
 MIN_TOKEN_LENGTH = 16
-# Directories every user can usually write to. Player code may write only to its job directory.
-SHARED_TEMP_DIRS = ("/tmp", "/var/tmp", "/dev/shm", "/run/lock", "/dev/mqueue")
+# Directories every user can write to, in the image or mounted by the host (Render mounts
+# /opt/render-ssh). Player code may write only to its own job directory.
+SHARED_WRITABLE_DIRS = ("/tmp", "/var/tmp", "/dev/shm", "/run/lock", "/dev/mqueue", "/opt/render-ssh")
 
 
 @dataclass(frozen=True)
@@ -166,11 +167,12 @@ def check_can_switch_user(settings: ServiceSettings) -> None:
         raise SystemExit(f"CHEETCODE_RUNNER_USER={settings.user} needs the service to run as root")
 
 
-def lock_shared_temp_dirs(paths: tuple[str, ...] = SHARED_TEMP_DIRS) -> None:
+def lock_shared_writable_dirs(paths: tuple[str, ...] = SHARED_WRITABLE_DIRS) -> None:
     """Take away other users' write access to `paths`, so player code can't leave files behind.
 
-    The Dockerfile does this too, but hosts may mount fresh, world-writable directories
-    when the container starts (Render does for /tmp), so it's repeated here as root.
+    The Dockerfile locks /tmp and /var/tmp too, but hosts mount fresh, world-writable
+    directories when the container starts (Render: /tmp, /opt/render-ssh), so this runs
+    as root at startup. Root, and so the host's own tooling, can still write to them.
     """
     for path in paths:
         try:
@@ -191,7 +193,7 @@ def main() -> None:
         sys.exit(str(e))
     check_can_switch_user(settings)
     if settings.user is not None:
-        lock_shared_temp_dirs()
+        lock_shared_writable_dirs()
     server = RunnerServer(settings)
     log.info("Runner service on http://%s:%s", settings.host, settings.port)
     server.serve_forever()

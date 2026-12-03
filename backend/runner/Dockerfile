@@ -8,8 +8,9 @@ WORKDIR /work
 # Player code runs as `sandbox`. The service runs as root, so that it can start
 # processes as `sandbox` and so that `sandbox` can't read its environment (the token).
 # `sandbox` can write only to its own job directory, made under /work/jobs (0711:
-# it can't list other jobs) and deleted after each run. The service locks /tmp,
-# /var/tmp, /dev/shm and the like again at startup, since hosts may mount fresh ones.
+# it can't list other jobs) and deleted after each run. Hosts mount fresh, world-
+# writable directories at runtime (Render: /tmp, /opt/render-ssh), so the service
+# locks those at startup too (service.SHARED_WRITABLE_DIRS).
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin sandbox \
  && mkdir -m 0711 /work/jobs \
  && chmod 0711 /tmp /var/tmp

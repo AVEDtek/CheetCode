@@ -11,7 +11,7 @@ from cheetcode.runner.service import (
     RunnerServer,
     ServiceSettings,
     check_can_switch_user,
-    lock_shared_temp_dirs,
+    lock_shared_writable_dirs,
     parse_job,
 )
 from support.runner_service import TOKEN, real_service, serving
@@ -122,13 +122,13 @@ def test_switching_user_needs_root():
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
-def test_shared_temp_dirs_are_locked_against_other_users(tmp_path):
+def test_shared_writable_dirs_are_locked_against_other_users(tmp_path):
     shared, private = tmp_path / "shared", tmp_path / "private"
     shared.mkdir(mode=0o777)
     shared.chmod(0o1777)  # like /tmp
     private.mkdir(mode=0o750)
 
-    lock_shared_temp_dirs((str(shared), str(private), str(tmp_path / "missing")))
+    lock_shared_writable_dirs((str(shared), str(private), str(tmp_path / "missing")))
 
     assert shared.stat().st_mode & 0o7777 == 0o711
     assert private.stat().st_mode & 0o7777 == 0o750  # not world-writable: left alone
