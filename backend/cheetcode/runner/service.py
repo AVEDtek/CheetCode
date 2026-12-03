@@ -18,6 +18,7 @@ import hmac
 import json
 import logging
 import os
+import stat
 import sys
 import threading
 from dataclasses import dataclass, field
@@ -30,6 +31,8 @@ from cheetcode.runner.execute import execute
 log = logging.getLogger("cheetcode.runner.service")
 
 MIN_TOKEN_LENGTH = 16
+# Directories every user can usually write to. Player code may write only to its job directory.
+SHARED_TEMP_DIRS = ("/tmp", "/var/tmp", "/dev/shm", "/run/lock", "/dev/mqueue")
 
 
 @dataclass(frozen=True)
@@ -163,6 +166,23 @@ def check_can_switch_user(settings: ServiceSettings) -> None:
         raise SystemExit(f"CHEETCODE_RUNNER_USER={settings.user} needs the service to run as root")
 
 
+def lock_shared_temp_dirs(paths: tuple[str, ...] = SHARED_TEMP_DIRS) -> None:
+    """Take away other users' write access to `paths`, so player code can't leave files behind.
+
+    The Dockerfile does this too, but hosts may mount fresh, world-writable directories
+    when the container starts (Render does for /tmp), so it's repeated here as root.
+    """
+    for path in paths:
+        try:
+            if os.stat(path).st_mode & stat.S_IWOTH:
+                os.chmod(path, 0o711)
+                log.info("Made %s writable by root only", path)
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            log.warning("Player code can write to %s: %s", path, e)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
@@ -170,6 +190,8 @@ def main() -> None:
     except ValueError as e:
         sys.exit(str(e))
     check_can_switch_user(settings)
+    if settings.user is not None:
+        lock_shared_temp_dirs()
     server = RunnerServer(settings)
     log.info("Runner service on http://%s:%s", settings.host, settings.port)
     server.serve_forever()

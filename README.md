@@ -193,7 +193,7 @@ Production is two services. Player code never runs on the backend, which holds t
 - **Backend** (`python -m cheetcode`): the game server. It sends each test run's code, function name and test *inputs* to the runner service, and grades the outputs it gets back against the expected outputs, which never leave the backend.
 - **Runner service** (`python -m cheetcode.runner.service`, built from `backend/runner/Dockerfile`): runs code and returns raw outputs. It holds no problems and no secrets other than its token. Its image contains only the `cheetcode/runner` package.
 
-The runner's URL is public, so every `POST /run` must carry `Authorization: Bearer <token>`. In the container the service runs as root and starts each run as the unprivileged `sandbox` user, with an empty environment, so player code can't read the token from the service's environment. `sandbox` can only write to its own job directory, which is deleted after the run.
+The runner's URL is public, so every `POST /run` must carry `Authorization: Bearer <token>`. In the container the service runs as root and starts each run as the unprivileged `sandbox` user, with an empty environment, so player code can't read the token from the service's environment. `sandbox` can only write to its own job directory, which is deleted after the run: the service removes other users' write access to `/tmp`, `/var/tmp`, `/dev/shm`, `/run/lock` and `/dev/mqueue` when it starts, because hosts such as Render mount a fresh, world-writable `/tmp` at runtime.
 
 ### Runner service on Render
 
