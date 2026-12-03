@@ -1,5 +1,6 @@
 """Characterization tests: room creation, joining, leaving and malformed input."""
 import re
+import urllib.request
 
 from support.game import NAMES, make_lobby, start_game
 
@@ -182,3 +183,11 @@ async def test_connection_survives_malformed_input(server, connect):
     await c.expect("error")
     await c.send("create-room", playerId="alice")
     await c.expect("room-created")
+
+
+def test_healthz_answers_plain_http(server):
+    """The host's health check gets 200 over plain HTTP, without a WebSocket handshake."""
+    url = server.replace("ws://", "http://") + "/healthz"
+    with urllib.request.urlopen(url, timeout=5) as response:
+        assert response.status == 200
+        assert response.read() == b"ok\n"

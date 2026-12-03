@@ -31,9 +31,11 @@ from cheetcode.runner.execute import execute
 log = logging.getLogger("cheetcode.runner.service")
 
 MIN_TOKEN_LENGTH = 16
-# Directories every user can write to, in the image or mounted by the host (Render mounts
-# /opt/render-ssh). Player code may write only to its own job directory.
-SHARED_WRITABLE_DIRS = ("/tmp", "/var/tmp", "/dev/shm", "/run/lock", "/dev/mqueue", "/opt/render-ssh")
+# Directories every user can write to, in the image or mounted by the host. Player code
+# may write only to its own job directory.
+# Not /opt/render-ssh, which Render mounts writable by everyone: locking it broke Render's
+# port detection, so deploys failed with "no open ports detected" though the service was up.
+SHARED_WRITABLE_DIRS = ("/tmp", "/var/tmp", "/dev/shm", "/run/lock", "/dev/mqueue")
 
 
 @dataclass(frozen=True)
@@ -171,7 +173,7 @@ def lock_shared_writable_dirs(paths: tuple[str, ...] = SHARED_WRITABLE_DIRS) -> 
     """Take away other users' write access to `paths`, so player code can't leave files behind.
 
     The Dockerfile locks /tmp and /var/tmp too, but hosts mount fresh, world-writable
-    directories when the container starts (Render: /tmp, /opt/render-ssh), so this runs
+    directories when the container starts (Render does for /tmp), so this runs
     as root at startup. Root, and so the host's own tooling, can still write to them.
     """
     for path in paths:

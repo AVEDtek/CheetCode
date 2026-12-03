@@ -193,7 +193,9 @@ Production is two services. Player code never runs on the backend, which holds t
 - **Backend** (`python -m cheetcode`): the game server. It sends each test run's code, function name and test *inputs* to the runner service, and grades the outputs it gets back against the expected outputs, which never leave the backend.
 - **Runner service** (`python -m cheetcode.runner.service`, built from `backend/runner/Dockerfile`): runs code and returns raw outputs. It holds no problems and no secrets other than its token. Its image contains only the `cheetcode/runner` package.
 
-The runner's URL is public, so every `POST /run` must carry `Authorization: Bearer <token>`. In the container the service runs as root and starts each run as the unprivileged `sandbox` user, with an empty environment, so player code can't read the token from the service's environment. `sandbox` can only write to its own job directory, which is deleted after the run: when it starts, the service removes other users' write access to `/tmp`, `/var/tmp`, `/dev/shm`, `/run/lock`, `/dev/mqueue` and `/opt/render-ssh`, because Render mounts some of these at runtime, writable by everyone. If Render adds another such directory, add it to `SHARED_WRITABLE_DIRS` in `cheetcode/runner/service.py`.
+The runner's URL is public, so every `POST /run` must carry `Authorization: Bearer <token>`. In the container the service runs as root and starts each run as the unprivileged `sandbox` user, with an empty environment, so player code can't read the token from the service's environment. `sandbox` can only write to its own job directory, which is deleted after the run: when it starts, the service removes other users' write access to `/tmp`, `/var/tmp`, `/dev/shm`, `/run/lock` and `/dev/mqueue`, because Render mounts some of these at runtime, writable by everyone. If Render adds another such directory, add it to `SHARED_WRITABLE_DIRS` in `cheetcode/runner/service.py`.
+
+The one exception is `/opt/render-ssh`, which Render mounts writable by everyone and needs to stay that way: locking it makes deploys fail with "no open ports detected" even though the service is listening. Player code can leave small files there (at most 1 MiB each, written during its time limit). It can't reach the token or any expected outputs through it.
 
 ### Runner service on Render
 
@@ -214,7 +216,7 @@ When every slot is busy for 10 seconds, the service answers `503` and the player
 
 ### Backend
 
-Set `CHEETCODE_RUNNER_URL` to the runner's `https://` URL and `CHEETCODE_RUNNER_TOKEN` to the same token. The backend refuses to start if the URL is set without the token.
+Set `CHEETCODE_RUNNER_URL` to the runner's `https://` URL and `CHEETCODE_RUNNER_TOKEN` to the same token. The backend refuses to start if the URL is set without the token. Set the backend's health check path to `/healthz`: it answers `200` over plain HTTP. Any other plain HTTP request is rejected (`426` or `400` in the logs), because the backend only speaks WebSocket.
 
 Free Render services sleep after 15 minutes without traffic and take up to a minute to wake. The backend pings the runner's `/healthz` (at most once a minute) when a room is created and when a game starts, so the runner is usually awake before coding begins. If a run still times out, or the runner is down or busy, the player gets an error in the console telling them to try again; the game, its timers and other players aren't affected.
 
