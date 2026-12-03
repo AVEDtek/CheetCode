@@ -17,12 +17,10 @@ from cheetcode.config import Settings
 from cheetcode.game import views
 from cheetcode.game.events import Event
 from cheetcode.game.state import Game, GameError
-from cheetcode.problems import Problem, ProblemBank
-from cheetcode.runner.runner import TestReport
+from cheetcode.problems import ProblemBank
+from cheetcode.runner.runner import Runner
 
 log = logging.getLogger(__name__)
-
-RunTests = Callable[[str, Problem, float], TestReport]
 
 
 class Connection(Protocol):
@@ -39,14 +37,14 @@ class Room:
         room_id: str,
         settings: Settings,
         problems: ProblemBank,
-        run_tests: RunTests,
+        runner: Runner,
         rng: random.Random,
         clock: Callable[[], float],
     ):
         self.id = room_id
         self._settings = settings
         self._problems = problems
-        self._run_tests = run_tests
+        self._runner = runner
         self._rng = rng
         self._clock = clock
 
@@ -80,6 +78,7 @@ class Room:
 
             self.members[player_id] = conn
             if creating:
+                self._runner.warm_up()
                 await _send(conn, p.RoomCreated(room_id=self.id, player_id=player_id,
                                                 **self._limits()))
             else:
@@ -114,6 +113,7 @@ class Room:
             self.game = Game(list(self.members), self._problems.pick(self._rng),
                              self._settings, self._rng, self._clock)
             log.info("Game in room %s started", self.id)
+            self._runner.warm_up()
             await self._publish(self.game.begin())
             self._ticker = asyncio.create_task(self._tick_every_second())
 
@@ -137,10 +137,12 @@ class Room:
             code = game.code_for_test_run(player_id)
             self._tests_running = True
 
-        # The run takes up to several seconds; don't block the room meanwhile.
+        # The run takes up to several seconds (longer if the runner service is slow);
+        # don't block the room meanwhile. The runner reports its own failures as a
+        # failed run, so the game carries on whatever happens to it.
         try:
             report = await asyncio.to_thread(
-                self._run_tests, code, game.problem, self._settings.runner_timeout_seconds)
+                self._runner, code, game.problem, self._settings.runner_timeout_seconds)
         finally:
             self._tests_running = False
 

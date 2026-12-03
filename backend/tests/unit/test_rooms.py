@@ -9,7 +9,7 @@ import pytest
 from cheetcode.game.state import GameError, Phase
 from cheetcode.problems import ProblemBank
 from cheetcode.rooms import JoinRejected, Room, RoomRegistry
-from cheetcode.runner.runner import TestReport
+from cheetcode.runner.runner import RUNNER_UNAVAILABLE, RemoteRunner, TestReport
 from support.factories import ADD, SETTINGS
 
 PASS = TestReport(False, False, [3, 0], [True, True])
@@ -35,6 +35,10 @@ class StubRunner:
         self.release = threading.Event()
         self.release.set()
         self.started = threading.Event()
+        self.warm_ups = 0
+
+    def warm_up(self):
+        self.warm_ups += 1
 
     def __call__(self, code, problem, timeout):
         self.started.set()
@@ -168,6 +172,31 @@ async def test_passing_run_that_finishes_after_coding_ended_just_reports():
 
     assert conns[current].messages[-1]["type"] == "test-results"
     assert room.game.commits[-1].code == "someone else's win"  # the late run added nothing
+
+
+async def test_runner_is_woken_when_a_room_is_created_and_when_its_game_starts():
+    runner = StubRunner(FAIL)
+    room = make_room(runner)
+    await room.join("p0", FakeConnection(), creating=True)
+    await room.join("p1", FakeConnection())
+    await room.join("p2", FakeConnection())
+    assert runner.warm_ups == 1
+
+    await room.start_game("p0")
+    assert runner.warm_ups == 2
+
+
+async def test_unreachable_runner_fails_the_run_but_not_the_game(unused_url):
+    room, conns = await coding_room(RemoteRunner(unused_url, "token", request_timeout=2))
+    current = room.game.current_player
+
+    await room.run_tests(current, conns[current])
+
+    result = conns[current].messages[-1]
+    assert result["type"] == "test-results" and result["error"]
+    assert result["outputList"] == [RUNNER_UNAVAILABLE] * 2
+    assert room.game.phase is Phase.CODING
+    await room.run_tests(current, conns[current])  # not stuck "already running"
 
 
 async def test_ticker_stops_when_the_game_ends():

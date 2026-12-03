@@ -9,7 +9,7 @@ import websockets
 from cheetcode.config import Settings
 from cheetcode.problems import ProblemBank
 from cheetcode.rooms import Room, RoomRegistry
-from cheetcode.runner.runner import run_tests
+from cheetcode.runner.runner import runner_from_settings
 from cheetcode.server import Server
 
 log = logging.getLogger("cheetcode")
@@ -17,9 +17,10 @@ log = logging.getLogger("cheetcode")
 
 async def serve(settings: Settings) -> None:
     problems = ProblemBank.load(settings.problems_path)
+    runner = runner_from_settings(settings)
     rng = random.Random()
     registry = RoomRegistry(
-        lambda room_id: Room(room_id, settings, problems, run_tests, rng, time.time)
+        lambda room_id: Room(room_id, settings, problems, runner, rng, time.time)
     )
     server = Server(settings, registry)
 

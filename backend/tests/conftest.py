@@ -13,6 +13,7 @@ BACKEND_DIR = TESTS_DIR.parent
 sys.path.insert(0, str(TESTS_DIR))
 
 from support.client import Client  # noqa: E402
+from support.runner_service import unused_url as _unused_url  # noqa: E402
 
 
 def _free_port():
@@ -52,6 +53,12 @@ def _stop_server(proc, log):
     except subprocess.TimeoutExpired:
         proc.kill()
     log.close()
+
+
+@pytest.fixture
+def unused_url():
+    """A URL nothing listens on: a runner service that is down."""
+    return _unused_url()
 
 
 @pytest.fixture(scope="session")

@@ -1,6 +1,6 @@
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -26,12 +26,22 @@ class Settings:
     max_message_bytes: int = 64 * 1024
 
     runner_timeout_seconds: float = 5.0
+    # The runner service that runs player code (see cheetcode/runner/service.py), and
+    # the token it expects. Without a URL, code runs on this host: development only.
+    runner_url: Optional[str] = None
+    runner_token: Optional[str] = field(default=None, repr=False)
+    # How long to wait on the runner service before telling the player to try again.
+    runner_request_timeout_seconds: float = 20.0
     problems_path: Path = DATA_DIR / "problems.json"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> "Settings":
         defaults = cls()
         origins = env.get("CHEETCODE_ALLOWED_ORIGINS")
+        runner_url = env.get("CHEETCODE_RUNNER_URL") or None
+        runner_token = env.get("CHEETCODE_RUNNER_TOKEN") or None
+        if runner_url and not runner_token:
+            raise ValueError("CHEETCODE_RUNNER_URL is set but CHEETCODE_RUNNER_TOKEN is not")
 
         def seconds(name: str, default: int) -> int:
             return int(env.get(f"CHEETCODE_{name}_SECONDS", default))
@@ -44,4 +54,8 @@ class Settings:
             coding_seconds=seconds("CODING", defaults.coding_seconds),
             turn_seconds=seconds("TURN", defaults.turn_seconds),
             voting_seconds=seconds("VOTING", defaults.voting_seconds),
+            runner_url=runner_url,
+            runner_token=runner_token,
+            runner_request_timeout_seconds=float(env.get(
+                "CHEETCODE_RUNNER_REQUEST_TIMEOUT_SECONDS", defaults.runner_request_timeout_seconds)),
         )

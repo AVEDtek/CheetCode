@@ -13,6 +13,7 @@ CheetCode combines social deduction with LeetCode-style problem solving. Players
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
+- [Deploying](#deploying)
 
 ---
 
@@ -40,7 +41,7 @@ CheetCode combines social deduction with LeetCode-style problem solving. Players
 
 - Real-time multiplayer over WebSockets
 - Shared, turn-based [Monaco](https://microsoft.github.io/monaco-editor/) editor (the editor behind VS Code)
-- Server-side test runner that checks Python solutions against hidden test cases
+- Test runner that checks Python solutions against hidden test cases, on a separate service that never sees the expected outputs
 - In-game chatroom with system announcements (turn changes, votes, disconnects)
 - Commit history so players can review who wrote what during voting
 - Server-driven timers for each phase
@@ -54,7 +55,7 @@ CheetCode combines social deduction with LeetCode-style problem solving. Players
 | -------- | ---------- |
 | Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, React Router 7, Monaco Editor (`@monaco-editor/react`), lucide-react |
 | Backend  | Python 3.9+, `asyncio`, [`websockets`](https://websockets.readthedocs.io/), [Pydantic](https://docs.pydantic.dev/) for the message protocol |
-| Runner   | Python `subprocess` with a time limit and OS resource limits |
+| Runner   | A separate HTTP service (standard library only) that runs code in a `subprocess` with a time limit and OS resource limits, as an unprivileged user |
 | Data     | JSON problem bank (`backend/data/problems.json`); all game state is held in memory |
 
 ---
@@ -77,8 +78,12 @@ cheetcode/
 │   │   │   ├── events.py      # What happened; returned by the game
 │   │   │   └── views.py       # Events → per-player messages (hides the imposter and problem)
 │   │   └── runner/
-│   │       ├── runner.py      # Runs a solution in a resource-limited subprocess
-│   │       └── harness.py     # Script that runs inside that subprocess
+│   │       ├── runner.py      # Grades runs; LocalRunner (dev) and RemoteRunner (runner service)
+│   │       ├── execute.py     # Runs a solution in a resource-limited subprocess
+│   │       ├── harness.py     # Script that runs inside that subprocess
+│   │       └── service.py     # The runner service: `python -m cheetcode.runner.service`
+│   ├── runner/
+│   │   └── Dockerfile         # Image for the runner service (only the runner package)
 │   ├── data/
 │   │   └── problems.json      # Problem bank + test cases
 │   └── tests/                 # unit/ (rules, views, runner) and integration/ (real server)
@@ -137,8 +142,11 @@ Optional environment variables:
 | `HOST`, `PORT` | `0.0.0.0`, `8765` | Where the server listens |
 | `CHEETCODE_ALLOWED_ORIGINS` | any | Comma-separated browser origins allowed to connect, e.g. `https://cheetcode.example` |
 | `CHEETCODE_BRIEFING_SECONDS`, `CHEETCODE_CODING_SECONDS`, `CHEETCODE_TURN_SECONDS`, `CHEETCODE_VOTING_SECONDS` | `30`, `300`, `30`, `120` | Phase lengths |
+| `CHEETCODE_RUNNER_URL` | unset | The [runner service](#deploying) that runs player code, e.g. `https://cheetcode-runner.onrender.com`. Unset: code runs on this host (development only, see below) |
+| `CHEETCODE_RUNNER_TOKEN` | unset | The runner service's shared token. Required when `CHEETCODE_RUNNER_URL` is set |
+| `CHEETCODE_RUNNER_REQUEST_TIMEOUT_SECONDS` | `20` | How long to wait for the runner service before telling the player to try again |
 
-Submitted code runs in a subprocess with CPU, memory, file and process limits and an empty environment. That is not a full sandbox: in production, run the backend in a container with no network access, as a non-root user.
+Without `CHEETCODE_RUNNER_URL`, the backend runs submitted code itself, in a subprocess with CPU, memory, file and process limits and an empty environment. That code can still read the backend's files, including every problem's expected outputs in `data/problems.json`, so the backend logs a warning: use this for development and tests only. In production, [deploy the runner service](#deploying).
 
 To run the tests and linter:
 
@@ -174,4 +182,49 @@ Messages are defined once, in `backend/cheetcode/protocol.py`. After changing th
 ```bash
 cd backend && python scripts/export_schema.py ../frontend/src/protocol/schema.json
 cd ../frontend && npm run gen:protocol
+```
+
+---
+
+## Deploying
+
+Production is two services. Player code never runs on the backend, which holds the problem bank:
+
+- **Backend** (`python -m cheetcode`): the game server. It sends each test run's code, function name and test *inputs* to the runner service, and grades the outputs it gets back against the expected outputs, which never leave the backend.
+- **Runner service** (`python -m cheetcode.runner.service`, built from `backend/runner/Dockerfile`): runs code and returns raw outputs. It holds no problems and no secrets other than its token. Its image contains only the `cheetcode/runner` package.
+
+The runner's URL is public, so every `POST /run` must carry `Authorization: Bearer <token>`. In the container the service runs as root and starts each run as the unprivileged `sandbox` user, with an empty environment, so player code can't read the token from the service's environment. `sandbox` can only write to its own job directory, which is deleted after the run.
+
+### Runner service on Render
+
+1. Generate a token: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Create a **Web Service** from this repository with **Docker** as the runtime. Set **Root Directory** to `backend`, **Dockerfile Path** to `runner/Dockerfile` and **Docker Build Context Directory** to `.` (the image needs `backend/cheetcode/runner/`).
+3. Set the health check path to `/healthz`.
+4. Add the environment variable `CHEETCODE_RUNNER_TOKEN` (set it in the dashboard, not in a secret file: secret files may be readable by player code).
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `CHEETCODE_RUNNER_TOKEN` | — | Required, at least 16 characters. Must match the backend's |
+| `CHEETCODE_RUNNER_USER` | `sandbox` in the image | User that player code runs as (the service must be root to switch to it). Unset runs code as the service's own user, which can read the token: development only |
+| `CHEETCODE_RUNNER_CONCURRENCY` | `2` | Runs at once. Each may use up to 512 MiB, so keep this low on small instances |
+| `CHEETCODE_RUNNER_MAX_TIMEOUT_SECONDS` | `10` | Upper limit on the time limit a request can ask for |
+| `HOST`, `PORT` | `0.0.0.0`, `10000` in the image | Where the service listens (Render sets `PORT`) |
+
+When every slot is busy for 10 seconds, the service answers `503` and the player sees "The test runner is busy".
+
+### Backend
+
+Set `CHEETCODE_RUNNER_URL` to the runner's `https://` URL and `CHEETCODE_RUNNER_TOKEN` to the same token. The backend refuses to start if the URL is set without the token.
+
+Free Render services sleep after 15 minutes without traffic and take up to a minute to wake. The backend pings the runner's `/healthz` (at most once a minute) when a room is created and when a game starts, so the runner is usually awake before coding begins. If a run still times out, or the runner is down or busy, the player gets an error in the console telling them to try again; the game, its timers and other players aren't affected.
+
+To try the runner service locally:
+
+```bash
+cd backend
+docker build -f runner/Dockerfile -t cheetcode-runner .
+docker run --rm -p 10000:10000 -e CHEETCODE_RUNNER_TOKEN=dev-token-0123456789 cheetcode-runner
+
+# in another terminal
+CHEETCODE_RUNNER_URL=http://127.0.0.1:10000 CHEETCODE_RUNNER_TOKEN=dev-token-0123456789 python -m cheetcode
 ```

@@ -1,0 +1,7 @@
+# Build context is backend/: send only what runner/Dockerfile copies.
+*
+!cheetcode/__init__.py
+!cheetcode/runner/__init__.py
+!cheetcode/runner/execute.py
+!cheetcode/runner/harness.py
+!cheetcode/runner/service.py

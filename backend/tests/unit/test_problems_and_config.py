@@ -46,3 +46,24 @@ def test_settings_from_env():
 
 def test_settings_defaults_allow_any_origin():
     assert Settings.from_env({}).allowed_origins is None
+
+
+def test_settings_runner_service():
+    settings = Settings.from_env({
+        "CHEETCODE_RUNNER_URL": "https://runner.example", "CHEETCODE_RUNNER_TOKEN": "s3cret-token",
+        "CHEETCODE_RUNNER_REQUEST_TIMEOUT_SECONDS": "7.5",
+    })
+    assert settings.runner_url == "https://runner.example"
+    assert settings.runner_token == "s3cret-token"
+    assert settings.runner_request_timeout_seconds == 7.5
+    assert "s3cret-token" not in repr(settings)
+
+
+def test_settings_default_to_running_code_locally():
+    settings = Settings.from_env({})
+    assert settings.runner_url is None and settings.runner_token is None
+
+
+def test_settings_runner_url_needs_a_token():
+    with pytest.raises(ValueError, match="CHEETCODE_RUNNER_TOKEN"):
+        Settings.from_env({"CHEETCODE_RUNNER_URL": "https://runner.example"})
